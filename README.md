@@ -32,6 +32,10 @@ Roles tikrina duomenų bazė, ne tik puslapis.
 - Nemokamame plane automatinių atsarginių kopijų nėra. Bent kartą per savaitę: „Failai“ → „Atsisiųsti atsarginę kopiją (JSON)“.
 - Pamirštas slaptažodis: „Komanda“ → „Naujas slaptažodis“. Turėkite bent du administratorius, kad vienas galėtų padėti kitam.
 
+## Instrukcija
+
+Mygtukas „Instrukcija“ atidaro `instrukcija.pdf`. Atnaujinus PDF, `index.html` faile padidinkite `instrukcija.pdf?v=1` skaičių, kad naršyklės neberodytų senos versijos.
+
 ## Apžvalga
 
 „Pinigų kelias“ skirsto numatomas išlaidas į penkis etapus: liko detalizuoti, renkamos kainos, paruošta pirkti (prekė turi tris tiekėjų kainas), perkama (statusas „Pirkimas inicijuotas“) ir įsigyta. „Ką daryti dabar“ rodo laukiančius darbus, nuorodos atidaro tų pačių įrašų sąrašą. Pasirinkus visus metus rodoma lentelė pagal grupes ir metus, pasirinkus vienus – biudžetas pagal grupes.
