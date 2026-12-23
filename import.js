@@ -49,6 +49,9 @@ window.EMTImport = (() => {
   const num = v => { v = cell(v); if (typeof v === 'number') return v; if (v == null) return null; const s = String(v).replace(/[\s\u00a0€%]/g, '').replace(',', '.'); return s !== '' && Number.isFinite(+s) ? +s : null; };
   const head = v => txt(v).toLowerCase().replace(/€/g, '').replace(/\s+/g, ' ').trim();
   const norm = s => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
+  const yes = v => { const t = norm(cell(v)); return /^(taip|yes|true|1|x|\+)$/.test(t) ? true : /^(ne|no|false|0)$/.test(t) ? false : null; };
+  /* „Excel“ datą saugo kaip dienų skaičių */
+  const day = v => { v = cell(v); if (typeof v === 'number' && v > 40000 && v < 60000) return new Date(Math.round((v - 25569) * 864e5)).toISOString().slice(0, 10); const t = String(v ?? '').trim(); return /^20\d\d-\d\d-\d\d$/.test(t) ? t : ''; };
   const same = (a, b) => a === b || (a != null && b != null && Math.abs(a - b) < 0.005);
   const r6 = n => Math.round(n * 1e6) / 1e6;
 
@@ -79,6 +82,7 @@ window.EMTImport = (() => {
     }
     return null;
   }
+  const ask = q => (q.ask || q.asked || q.replied || q.askedOn ? { ask: true, asked: !!(q.asked || q.replied || q.askedOn), replied: !!q.replied, askedOn: q.askedOn } : { ask: false, asked: false, replied: false, askedOn: '' });
   const PR = { net: /^vnt\. kaina be pvm$/, gross: /^vnt\. kaina( su pvm| \(plano\))?$/, vat: /^pvm/ };
 
   function read(wb) {
@@ -99,7 +103,7 @@ window.EMTImport = (() => {
       }
     }
     if (wd) {
-      const t = table(wd, { id: /^(plano id|eilutės id)$/, name: /^prekė/, qty: /^kiekis$/, kits: /^komplekt/, ...PR, status: /^statusas$/, note: /^pastabos$/, rid: /^įrašo id$/ });
+      const t = table(wd, { id: /^(plano id|eilutės id)$/, name: /^prekė/, qty: /^kiekis$/, kits: /^komplekt/, ...PR, status: /^statusas$/, note: /^pastabos$/, ask: /^reikia susisiekti$/, asked: /^susisiekta$/, askedOn: /^susisiekimo data$/, replied: /^gautas atsakymas$/, rid: /^įrašo id$/ });
       if (t) out.old = head(V(get(wd, t.row, t.m.id))) === 'eilutės id';
       if (t) for (let r = t.row + 1; r <= wd.rowCount; r++) {
         const g = k => V(get(wd, r, t.m[k])), id = txt(g('id')), name = txt(g('name'));
@@ -115,7 +119,7 @@ window.EMTImport = (() => {
           const ok = q && !q.bad && q.price > 0 ? q : null;
           if (vendor || url || ok) offers.push({ vendor, url: /^https?:\/\//i.test(url) ? url : '', ...(ok || { price: null }) });
         });
-        out.items.push({ row: r, planId: id, name, qty: num(g('qty')), kits: num(g('kits')), p: p && !p.bad ? p : null, status: txt(g('status')), note: txt(g('note')), rid: txt(g('rid')), offers });
+        out.items.push({ row: r, planId: id, name, qty: num(g('qty')), kits: num(g('kits')), p: p && !p.bad ? p : null, status: txt(g('status')), note: txt(g('note')), q: { ask: yes(g('ask')), asked: yes(g('asked')), askedOn: day(g('askedOn')), replied: yes(g('replied')) }, rid: txt(g('rid')), offers });
       }
     }
     for (const ws of wb.worksheets) {
@@ -173,7 +177,7 @@ window.EMTImport = (() => {
       const st = STAT.includes(x.status) ? x.status : '';
       const O = o => ({ vendor: o.vendor, url: o.url, price: o.price, ...(o.price == null ? {} : { net: o.net, vat: o.vat, by: o.by }) });
       if (!c) {
-        const data = { planId: x.planId, name, qty: x.qty, kits: x.kits || 1, ...(x.p ? { price: x.p.price, net: x.p.net, vat: x.p.vat, by: x.p.by } : { price: null }), status: st || STAT[0], note: x.note, offers: x.offers.map(O) };
+        const data = { planId: x.planId, name, qty: x.qty, kits: x.kits || 1, ...(x.p ? { price: x.p.price, net: x.p.net, vat: x.p.vat, by: x.p.by } : { price: null }), status: st || STAT[0], ...ask(x.q), note: x.note, offers: x.offers.map(O) };
         add('new', 'items/', `${x.planId} · ${name}`, data, [['qty', null, x.qty], ['price', null, x.p?.price], ['offers', null, x.offers.length || null]], doubt(data, pl));
         continue;
       }
@@ -186,6 +190,9 @@ window.EMTImport = (() => {
       const pp = pricePart(c, x.p); if (pp) same(c.price, x.p.price) ? put(pp[0], 'vat', c.vat ?? null, x.p.vat, pp[1]) : put(pp[0], 'price', c.price, x.p.price, pp[1]);
       if (st && st !== c.status) put('over', 'status', c.status, st);
       if (x.note && norm(x.note) !== norm(c.note)) put(c.note || f.old ? 'over' : 'fill', 'note', c.note, x.note);
+      if (Object.values(x.q).some(v => v !== null && v !== '')) { const q = ask(x.q);
+        for (const k of ['ask', 'asked', 'replied']) if (!!c[k] !== q[k]) put(q[k] ? 'fill' : 'over', k, !!c[k], q[k]);
+        if (q.askedOn && q.askedOn !== (c.askedOn || '')) put(c.askedOn ? 'over' : 'fill', 'askedOn', c.askedOn || '', q.askedOn); }
       /* tiekėjai atpažįstami pagal nuorodą arba pavadinimą */
       const F = (c.offers || []).map(q => ({ ...q })), A = F.map(q => ({ ...q })), hit = new Set(), tf = [], ta = [];
       for (const q of x.offers) {

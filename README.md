@@ -36,6 +36,10 @@ Roles tikrina duomenų bazė, ne tik puslapis.
 
 Įvedama kaina be PVM arba su PVM ir tarifas (21 % arba 0 %), kita kaina apskaičiuojama. Biudžetas, rezervas ir geriausias pasiūlymas skaičiuojami su PVM. Senesnių įrašų kainos laikomos kainomis su PVM, kol tarifas nenurodytas.
 
+## Kainos užklausa
+
+Prie prekės žymima, ar reikia papildomai susisiekti dėl tikslios kainos, ar susisiekta, kada (neprivaloma) ir ar gautas atsakymas. Būsena matoma ir keičiama prekių sąraše, pagal ją galima filtruoti. Kopijuojant į kitus metus užklausa pradedama iš naujo.
+
 ## Excel importas
 
 „Failai“ → „Įkelti Excel“. Tinka iš aplikacijos atsisiųstas failas ir ankstesnis plano bei detalizacijos Excel. Prieš įrašant parodoma, kas nauja, kas papildoma ir kas būtų perrašyta.
