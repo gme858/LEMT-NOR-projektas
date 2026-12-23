@@ -34,7 +34,7 @@ Roles tikrina duomenų bazė, ne tik puslapis.
 
 ## Instrukcija
 
-Mygtukas „Instrukcija“ atidaro `instrukcija.pdf`. Atnaujinus PDF, `index.html` faile padidinkite `instrukcija.pdf?v=1` skaičių, kad naršyklės neberodytų senos versijos.
+Mygtukas „Instrukcija“ atidaro `instrukcija.pdf`. Atnaujinus PDF, `index.html` faile padidinkite `instrukcija.pdf?v=…` skaičių, kad naršyklės neberodytų senos versijos.
 
 ## Apžvalga
 
