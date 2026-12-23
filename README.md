@@ -38,7 +38,7 @@ Roles tikrina duomenų bazė, ne tik puslapis.
 
 ## Kainos užklausa
 
-Prie prekės žymima, ar reikia papildomai susisiekti dėl tikslios kainos, ar susisiekta, kada (neprivaloma) ir ar gautas atsakymas. Būsena matoma ir keičiama prekių sąraše, pagal ją galima filtruoti. Kopijuojant į kitus metus užklausa pradedama iš naujo.
+Prie kiekvieno tiekėjo žymima užklausos būsena (nereikia, reikia susisiekti, laukiama atsakymo, atsakymas gautas), susisiekimo data (neprivaloma) ir pastabos. Prekių sąraše matomos visų prekės tiekėjų užklausos, jas galima keisti neatidarius prekės ir filtruoti. Kopijuojant į kitus metus užklausos pradedamos iš naujo.
 
 ## Excel importas
 

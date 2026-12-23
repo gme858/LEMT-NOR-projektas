@@ -77,12 +77,18 @@ window.EMTImport = (() => {
         else if ((x = h.match(/^t(\d+) (vnt\. )?kaina( su pvm)?$/))) put(x[1], 'gross');
         else if ((x = h.match(/^t(\d+) pvm/))) put(x[1], 'vat');
         else if ((x = h.match(/^t(\d+) nuoroda$/))) put(x[1], 'url');
+        else if ((x = h.match(/^t(\d+) kainos užklausa$/))) put(x[1], 'ask');
+        else if ((x = h.match(/^t(\d+) susisiekimo data$/))) put(x[1], 'on');
+        else if ((x = h.match(/^t(\d+) užklausos pastabos$/))) put(x[1], 'memo');
       });
       if (m.id && m.name) return { row: r, m, offers: Object.keys(offers).sort((a, b) => a - b).map(k => offers[k]) };
     }
     return null;
   }
-  const ask = q => (q.ask || q.asked || q.replied || q.askedOn ? { ask: true, asked: !!(q.asked || q.replied || q.askedOn), replied: !!q.replied, askedOn: q.askedOn } : { ask: false, asked: false, replied: false, askedOn: '' });
+  const ASK = { no: 'Nereikia', need: 'Reikia susisiekti', asked: 'Laukiama atsakymo', got: 'Atsakymas gautas' }, RANK = Object.keys(ASK);
+  /* tiekėjo užklausa: null, kai faile apie ją nieko nėra. Data reiškia, kad jau susisiekta, pastaba be būsenos – kad susisiekti reikia */
+  const ask = (t, on, memo) => { let s = RANK.find(k => norm(ASK[k]) === norm(t)) || (yes(t) === true ? 'need' : yes(t) === false ? 'no' : ''); if (!s && (on || memo)) s = 'need'; if (on && s === 'need') s = 'asked'; return !s ? null : s === 'no' ? { s, on: '', memo: '' } : { s, on, memo }; };
+  const askF = a => (a && a.s !== 'no' ? { ask: a.s, askedOn: a.on, askNote: a.memo } : {});
   const PR = { net: /^vnt\. kaina be pvm$/, gross: /^vnt\. kaina( su pvm| \(plano\))?$/, vat: /^pvm/ };
 
   function read(wb) {
@@ -103,7 +109,7 @@ window.EMTImport = (() => {
       }
     }
     if (wd) {
-      const t = table(wd, { id: /^(plano id|eilutės id)$/, name: /^prekė/, qty: /^kiekis$/, kits: /^komplekt/, ...PR, status: /^statusas$/, note: /^pastabos$/, ask: /^reikia susisiekti$/, asked: /^susisiekta$/, askedOn: /^susisiekimo data$/, replied: /^gautas atsakymas$/, rid: /^įrašo id$/ });
+      const t = table(wd, { id: /^(plano id|eilutės id)$/, name: /^prekė/, qty: /^kiekis$/, kits: /^komplekt/, ...PR, status: /^statusas$/, note: /^pastabos$/, rid: /^įrašo id$/ });
       if (t) out.old = head(V(get(wd, t.row, t.m.id))) === 'eilutės id';
       if (t) for (let r = t.row + 1; r <= wd.rowCount; r++) {
         const g = k => V(get(wd, r, t.m[k])), id = txt(g('id')), name = txt(g('name'));
@@ -117,9 +123,10 @@ window.EMTImport = (() => {
           const c = k => get(wd, r, o[k]), vendor = txt(V(c('vendor'))), url = link(c('url')) || link(c('vendor')), q = price(num(V(c('net'))), num(V(c('gross'))), num(V(c('vat'))));
           if (q && q.bad) out.skip.push(`${where}, tiekėjas ${n + 1}: ${q.bad}, kaina praleista`);
           const ok = q && !q.bad && q.price > 0 ? q : null;
-          if (vendor || url || ok) offers.push({ vendor, url: /^https?:\/\//i.test(url) ? url : '', ...(ok || { price: null }) });
+          const a = ask(txt(V(c('ask'))), day(V(c('on'))), txt(V(c('memo'))));
+          if (vendor || url || ok || (a && a.s !== 'no')) offers.push({ vendor, url: /^https?:\/\//i.test(url) ? url : '', ...(ok || { price: null }), a });
         });
-        out.items.push({ row: r, planId: id, name, qty: num(g('qty')), kits: num(g('kits')), p: p && !p.bad ? p : null, status: txt(g('status')), note: txt(g('note')), q: { ask: yes(g('ask')), asked: yes(g('asked')), askedOn: day(g('askedOn')), replied: yes(g('replied')) }, rid: txt(g('rid')), offers });
+        out.items.push({ row: r, planId: id, name, qty: num(g('qty')), kits: num(g('kits')), p: p && !p.bad ? p : null, status: txt(g('status')), note: txt(g('note')), rid: txt(g('rid')), offers });
       }
     }
     for (const ws of wb.worksheets) {
@@ -175,9 +182,9 @@ window.EMTImport = (() => {
       const name = x.name || pl.name, free = i => !used.has(i.id);
       const c = app.items.find(i => x.rid && i.id === x.rid && free(i)) || app.items.find(i => i.planId === x.planId && norm(i.name) === norm(name) && free(i));
       const st = STAT.includes(x.status) ? x.status : '';
-      const O = o => ({ vendor: o.vendor, url: o.url, price: o.price, ...(o.price == null ? {} : { net: o.net, vat: o.vat, by: o.by }) });
+      const O = o => ({ vendor: o.vendor, url: o.url, price: o.price, ...(o.price == null ? {} : { net: o.net, vat: o.vat, by: o.by }), ...askF(o.a) });
       if (!c) {
-        const data = { planId: x.planId, name, qty: x.qty, kits: x.kits || 1, ...(x.p ? { price: x.p.price, net: x.p.net, vat: x.p.vat, by: x.p.by } : { price: null }), status: st || STAT[0], ...ask(x.q), note: x.note, offers: x.offers.map(O) };
+        const data = { planId: x.planId, name, qty: x.qty, kits: x.kits || 1, ...(x.p ? { price: x.p.price, net: x.p.net, vat: x.p.vat, by: x.p.by } : { price: null }), status: st || STAT[0], note: x.note, offers: x.offers.map(O) };
         add('new', 'items/', `${x.planId} · ${name}`, data, [['qty', null, x.qty], ['price', null, x.p?.price], ['offers', null, x.offers.length || null]], doubt(data, pl));
         continue;
       }
@@ -190,9 +197,6 @@ window.EMTImport = (() => {
       const pp = pricePart(c, x.p); if (pp) same(c.price, x.p.price) ? put(pp[0], 'vat', c.vat ?? null, x.p.vat, pp[1]) : put(pp[0], 'price', c.price, x.p.price, pp[1]);
       if (st && st !== c.status) put('over', 'status', c.status, st);
       if (x.note && norm(x.note) !== norm(c.note)) put(c.note || f.old ? 'over' : 'fill', 'note', c.note, x.note);
-      if (Object.values(x.q).some(v => v !== null && v !== '')) { const q = ask(x.q);
-        for (const k of ['ask', 'asked', 'replied']) if (!!c[k] !== q[k]) put(q[k] ? 'fill' : 'over', k, !!c[k], q[k]);
-        if (q.askedOn && q.askedOn !== (c.askedOn || '')) put(c.askedOn ? 'over' : 'fill', 'askedOn', c.askedOn || '', q.askedOn); }
       /* tiekėjai atpažįstami pagal nuorodą arba pavadinimą */
       const F = (c.offers || []).map(q => ({ ...q })), A = F.map(q => ({ ...q })), hit = new Set(), tf = [], ta = [];
       for (const q of x.offers) {
@@ -202,6 +206,11 @@ window.EMTImport = (() => {
         const r = pricePart(A[n], q.price == null ? null : q);
         if (r) { Object.assign(A[n], r[1]); if (r[0] === 'fill') Object.assign(F[n], r[1]); (r[0] === 'fill' ? tf : ta).push([q.vendor || A[n].vendor || 'Tiekėjas', (c.offers[n] || {}).price ?? null, q.price]); }
         if (q.url && !A[n].url) { A[n].url = F[n].url = q.url; tf.push([(q.vendor || A[n].vendor) + ' nuoroda', null, 'pridėta']); }
+        if (q.a) { const e = A[n], w = (q.vendor || e.vendor || 'Tiekėjas') + ' ', was = e.ask || 'no', up = RANK.indexOf(q.a.s) > RANK.indexOf(was);
+          const set = (fill, k, v) => { e[k] = v; if (fill) F[n][k] = v; };
+          if (q.a.s !== was) { (up ? tf : ta).push([w + 'užklausa', ASK[was], ASK[q.a.s]]);
+            if (q.a.s === 'no') { delete e.ask; delete e.askedOn; delete e.askNote; } else { set(up, 'ask', q.a.s); for (const k of ['askedOn', 'askNote']) if (e[k] == null) set(up, k, ''); } }
+          for (const [k, v, l] of [['askedOn', q.a.on, 'susisiekta'], ['askNote', q.a.memo, 'užklausos pastabos']]) if (v && norm(v) !== norm(e[k])) { const f1 = !e[k] && !!F[n].ask; (f1 ? tf : ta).push([w + l, e[k] || null, v]); set(f1, k, v); } }
       }
       if (tf.length) { o.fill[0].offers = F; o.fill[1].push(...tf.map(z => ['offer', ...z])); }
       if (ta.length) { o.over[0].offers = A; o.over[1].push(...ta.map(z => ['offer', ...z])); }
