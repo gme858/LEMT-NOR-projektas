@@ -6,6 +6,8 @@ window.EMT = (() => {
   let rows = new Map(), subs = [], chan = null, timer = 0, busy = null, again = false;
   const K = r => r.coll + '/' + r.id, split = p => { const i = p.indexOf('/'); return [p.slice(0, i), p.slice(i + 1)]; };
   const fail = (code, message) => Object.assign(new Error(message || code), { code });
+  /* naršyklė ne visada perduoda klaidos kodą, tada jis nustatomas pagal atsakymo būseną ir tekstą */
+  const authErr = (e, bad) => fail(e.code || (e.status === 429 ? 'over_request_rate_limit' : e.status === 400 && bad ? bad : /different from the old/i.test(e.message) ? 'same_password' : /weak|at least/i.test(e.message) ? 'weak_password' : e.status >= 400 && e.status < 500 ? 'rejected' : 'unreachable'), e.message);
   const ok = ({ data, error }) => {
     if (!error) return data;
     throw fail(error.code === '23505' ? 'exists' : error.code === '42501' ? 'denied' : /last_admin/.test(error.message) ? 'last_admin' : 'unavailable', error.message);
@@ -79,7 +81,8 @@ window.EMT = (() => {
   return {
     db, live,
     session: async () => (await sb.auth.getSession()).data.session,
-    signIn: async (username, password) => { const { error } = await sb.auth.signInWithPassword({ email: username.trim().toLowerCase() + '@emt.invalid', password }); if (error) throw error; },
+    /* vartotojo vardai yra be lietuviškų raidžių, todėl „meškauskas“ ir „meskauskas“ laikomi tuo pačiu */
+    signIn: async (username, password) => { const { error } = await sb.auth.signInWithPassword({ email: username.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '') + '@emt.invalid', password }); if (error) throw authErr(error, 'invalid_credentials'); },
     /* paskyras kuria serverio funkcija: setup, create, reset, delete */
     team: async (action, body) => {
       const { data, error } = await sb.functions.invoke('team', { body: { action, ...body } });
@@ -88,7 +91,7 @@ window.EMT = (() => {
       return data;
     },
     signOut: async () => { await sb.auth.signOut({ scope: 'local' }); location.hash = ''; location.reload(); },
-    password: async password => { const { error } = await sb.auth.updateUser({ password }); if (error) throw error; ok(await sb.rpc('password_changed')); },
+    password: async password => { const { error } = await sb.auth.updateUser({ password }); if (error) throw authErr(error); ok(await sb.rpc('password_changed')); },
     me: async () => { const s = (await sb.auth.getSession()).data.session; return s && ok(await sb.from('members').select('*').eq('user_id', s.user.id))[0]; },
     members: async () => ok(await sb.from('members').select('*').order('created_at')),
     setRole: async (id, role) => { if (!ok(await sb.from('members').update({ role }).eq('user_id', id).select()).length) throw fail('denied'); },

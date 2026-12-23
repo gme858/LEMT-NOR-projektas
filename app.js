@@ -437,7 +437,7 @@ $('impf').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)r
 
 /* ---------- prisijungimas ---------- */
 const msg=t=>{$('msg').textContent=t||'';$('msg').hidden=!t};
-const authE=e=>({invalid_credentials:'Neteisingas vartotojo vardas arba slaptažodis.',weak_password:'Slaptažodis per silpnas. Sugalvokite ilgesnį.',same_password:'Naujas slaptažodis turi skirtis nuo dabartinio.',over_request_rate_limit:'Per daug bandymų. Palaukite kelias minutes.'}[e?.code]||'Nepavyko pasiekti serverio. Bandykite dar kartą.');
+const authE=e=>({invalid_credentials:'Neteisingas vartotojo vardas arba slaptažodis.',weak_password:'Slaptažodis per silpnas. Sugalvokite ilgesnį.',same_password:'Naujas slaptažodis turi skirtis nuo dabartinio.',over_request_rate_limit:'Per daug bandymų. Palaukite kelias minutes.',rejected:'Serveris užklausą atmetė. Perkraukite puslapį ir bandykite dar kartą.'}[e?.code]||'Nepavyko pasiekti serverio. Bandykite dar kartą.');
 const card=(h,p,f,btn,go,after='')=>{msg('');const el=$('auth');el.hidden=false;el.innerHTML=`<h2>${h}</h2><p class="mut">${p}</p><form id="af" novalidate>${f}<p class="bad" id="aerr" role="alert" hidden></p><button class="b p" id="ago">${btn}</button></form>${after}`;
   $('af').onsubmit=async e=>{e.preventDefault();$('ago').disabled=true;const er=t=>{if($('aerr')){$('aerr').textContent=t;$('aerr').hidden=false}};try{const t=await go();if(t)er(t)}catch(x){console.warn(x);er(TE[x?.code]||authE(x))}finally{if($('ago'))$('ago').disabled=false}}};
 const pwI=(id,l,ac)=>`<label>${l}<input class="f" id="${id}" type="password" autocomplete="${ac}"></label>`,usI=`<label>Vartotojo vardas<input class="f" id="ae" autocomplete="username" autocapitalize="none" spellcheck="false"></label>`;
