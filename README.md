@@ -32,6 +32,10 @@ Roles tikrina duomenų bazė, ne tik puslapis.
 - Nemokamame plane automatinių atsarginių kopijų nėra. Bent kartą per savaitę: „Failai“ → „Atsisiųsti atsarginę kopiją (JSON)“.
 - Pamirštas slaptažodis: „Komanda“ → „Naujas slaptažodis“. Turėkite bent du administratorius, kad vienas galėtų padėti kitam.
 
+## Apžvalga
+
+„Pinigų kelias“ skirsto numatomas išlaidas į penkis etapus: liko detalizuoti, renkamos kainos, paruošta pirkti (prekė turi tris tiekėjų kainas), perkama (statusas „Pirkimas inicijuotas“) ir įsigyta. „Ką daryti dabar“ rodo laukiančius darbus, nuorodos atidaro tų pačių įrašų sąrašą. Pasirinkus visus metus rodoma lentelė pagal grupes ir metus, pasirinkus vienus – biudžetas pagal grupes.
+
 ## Kainos ir PVM
 
 Įvedama kaina be PVM arba su PVM ir tarifas (21 % arba 0 %), kita kaina apskaičiuojama. Biudžetas, rezervas ir geriausias pasiūlymas skaičiuojami su PVM. Senesnių įrašų kainos laikomos kainomis su PVM, kol tarifas nenurodytas.
