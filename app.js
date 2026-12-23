@@ -105,7 +105,29 @@ function itab(a,wp){return `<table class="stack"><thead><tr>${H.map((h,n)=>`<th$
 <td data-l="Užklausa"><div class="asl">${askO(i).map(o=>`<div><span class="sm">${esc(vn(o))}</span><strong class="sm ask-${o.ask}">${ASK[o.ask]}${o.askedOn?`, ${esc(o.askedOn)}`:''}</strong>${o.askNote?`<span class="sm mut nt">${esc(o.askNote)}</span>`:''}</div>`).join('')||'<span class="mut">Nereikia</span>'}<button class="lk sm w" data-a="${i.offers?.length?'askq':'item'}" data-id="${esc(i.id)}" aria-label="Kainos užklausa: ${esc(i.name)}">${askO(i).length?'Keisti':'Pažymėti'}</button></div></td>
 <td data-l="Statusas"><select data-st="${esc(i.id)}" aria-label="Statusas: ${esc(i.name)}" ${canW?'':'disabled'}>${STAT.map(s=>`<option ${s===i.status?'selected':''}>${s}</option>`).join('')}</select></td></tr>`}).join('')}</tbody></table>`}
 const byO=(a,b)=>(a.order||0)-(b.order||0);
+/* rikiavimo režimas: eilutės tempiamos arba perkeliamos rodyklėmis tų pačių metų viduje */
+let ordM=false,drag=null,mq=Promise.resolve();
+const inYr=y=>plan.filter(p=>p.year===y).sort(byO);
+/* keičiamas tik perkeltos eilutės numeris (tarp kaimynių); visi metai pernumeruojami tik tada, kai tarp jų nebėra vietos */
+async function moveAfter(id,prev){const p=plan.find(p=>p.id===id);if(!p)return;const now=inYr(p.year),l=now.filter(x=>x.id!==id),k=prev?l.findIndex(x=>x.id===prev)+1:0;if(prev&&!k)return draw();if(now[k]?.id===id)return draw();
+  const a=l[k-1]?.order,b=l[k]?.order,n=k===0?(b||0)-1:k===l.length?(a||0)+1:(a+b)/2;let w=[[id,n]];
+  if(!(k===0||n-a>1e-6)||!(k===l.length||b-n>1e-6)){l.splice(k,0,p);w=l.map((x,i)=>[x.id,i+1]).filter(([i,o])=>plan.find(x=>x.id===i).order!==o)}
+  const back=w.map(([i])=>['update','plan/'+i,{order:plan.find(x=>x.id===i).order||0}]);
+  await act(w.map(([i,o])=>['update','plan/'+i,{order:o}]),'Eilutė perkelta',back);draw()}
+const step=(id,up)=>mq=mq.then(async()=>{const p=plan.find(p=>p.id===id);if(!p)return;const l=inYr(p.year),i=l.findIndex(x=>x.id===id);if(up?i<1:i>l.length-2)return;await moveAfter(id,l[up?i-2:i+1]?.id);
+  document.querySelector(`#plist [data-ro="${CSS.escape(id)}"]`)?.scrollIntoView({block:'nearest'})});
+function drawOrd(){const f=document.activeElement?.closest?.('.ud [data-a]')?.dataset,fa=f?.a,fi=f?.id;$('plist').innerHTML='<p class="mut" style="margin-bottom:4px">Tempkite eilutę už taškų kairėje arba spauskite rodykles. Tvarka išsaugoma iškart ir matoma visai komandai. Eilučių numeriai nesikeičia.</p>'+years().filter(inY).map(y=>{const l=inYr(y);return l.length||year!=='all'?`<div class="yh"><h2>${y}</h2><span class="num mut">${lt(l.length,'eilutė','eilutės','eilučių')}</span></div>`+l.map((p,i)=>`<div class="ln ro" data-ro="${esc(p.id)}"><span class="hd" title="Tempkite"><svg width="12" height="20" viewBox="0 0 12 20" fill="currentColor" aria-hidden="true"><circle cx="3" cy="4" r="1.7"/><circle cx="9" cy="4" r="1.7"/><circle cx="3" cy="10" r="1.7"/><circle cx="9" cy="10" r="1.7"/><circle cx="3" cy="16" r="1.7"/><circle cx="9" cy="16" r="1.7"/></svg></span><span class="nm"><b>${esc(p.name)}</b><span class="sm mut">${esc(p.id)} · ${esc(p.group)} · ${eur(L(p).pl)}</span></span><span class="ud"><button class="b" data-a="up" data-id="${esc(p.id)}" aria-label="Perkelti aukščiau: ${esc(p.name)}" ${i?'':'disabled'}>↑</button><button class="b" data-a="dn" data-id="${esc(p.id)}" aria-label="Perkelti žemiau: ${esc(p.name)}" ${i<l.length-1?'':'disabled'}>↓</button></span></div>`).join(''):''}).join('');
+  /* perpiešus grąžinamas židinys, kad klaviatūra būtų galima spausti iš eilės */
+  if(fi){const u=document.querySelector(`#plist [data-ro="${CSS.escape(fi)}"] .ud`),b=u?.querySelector(`[data-a=${fa}]`);(b?.disabled?u.querySelector('button:not(:disabled)'):b)?.focus({preventScroll:true})}}
+/* perkeliamos kaimynės, o ne tempiama eilutė: taip liečiant ekraną nenutrūksta tempimas */
+function dragTo(y){const e=drag.el,mid=x=>{const r=x.getBoundingClientRect();return r.top+r.height/2};let n;while((n=e.previousElementSibling)?.dataset.ro&&y<mid(n))e.after(n);while((n=e.nextElementSibling)?.dataset.ro&&y>mid(n))e.before(n)}
+function dragEnd(ok){if(!drag)return;const{el,from}=drag,id=el.dataset.ro,prev=el.previousElementSibling?.dataset.ro||'';drag=null;document.body.classList.remove('dgg');if(ok&&prev!==from)mq=mq.then(()=>moveAfter(id,prev));else draw()}
+$('plist').addEventListener('pointerdown',e=>{const el=e.target.closest('.hd')?.closest('.ro');if(!el||!canW||e.button||drag)return;e.preventDefault();drag={el,y:e.clientY,from:el.previousElementSibling?.dataset.ro||'',id:e.pointerId};el.classList.add('dg');document.body.classList.add('dgg');
+  const tick=()=>{if(!drag)return;const v=drag.y<80?-9:drag.y>innerHeight-80?9:0;if(v){scrollBy(0,v);dragTo(drag.y)}requestAnimationFrame(tick)};tick()});
+addEventListener('pointermove',e=>{if(drag&&e.pointerId===drag.id){drag.y=e.clientY;dragTo(e.clientY)}});
+addEventListener('pointerup',e=>{if(drag&&e.pointerId===drag.id)dragEnd(true)});addEventListener('pointercancel',()=>dragEnd(false));addEventListener('keydown',e=>{if(e.key==='Escape')dragEnd(false)});
 function drawPlan(){
+  if(drag)return;if(!canW)ordM=false;$('planas').classList.toggle('ording',ordM);$('ordb').textContent=ordM?'Baigti rikiavimą':'Keisti tvarką';if(ordM)return drawOrd();
   const q=$('q').value.trim().toLowerCase(),g=$('pg').value,s=$('ps').value;let h='';
   for(const y of years().filter(inY)){
     const ps=plan.filter(p=>p.year===y&&(!g||p.group===g)).sort(byO).map(p=>({p,l:L(p)})).filter(({p,l})=>(!s||(s==='left'?l.fc>l.det+.005:l.st===s))&&(!q||(p.id+' '+p.name+' '+(p.note||'')).toLowerCase().includes(q)||l.its.some(i=>i.name.toLowerCase().includes(q))));
@@ -120,7 +142,7 @@ function lineIn(p,l){const left=l.pl-l.det,id=esc(p.id);return `<div class="in">
 function drawItems(){
   const q=$('iq').value.trim().toLowerCase(),s=$('is').value,o=$('io').value,ka=$('ia').value,so=$('iso').value,pm=Object.fromEntries(plan.map(p=>[p.id,p]));
   const a=items.filter(i=>(year==='all'||pm[i.planId]?.year===+year)&&(!s||i.status===s)&&(!ka||askH(i,ka))&&(!o||(o==='collect'||o==='ready'?stg(i)===o:o==='lt3'?vend(i)<3:o==='nop'?priced(i)<Math.max(3,vend(i)):priced(i)>=3))&&(!q||(i.name+' '+i.planId+' '+(i.note||'')+' '+(i.offers||[]).map(x=>x.vendor+' '+(x.askNote||'')).join(' ')).toLowerCase().includes(q)));
-  a.sort(so==='sum'?(x,y)=>tot(y)-tot(x):so==='name'?(x,y)=>x.name.localeCompare(y.name,'lt'):(x,y)=>x.planId.localeCompare(y.planId)||byO(x,y));
+  a.sort(so==='sum'?(x,y)=>tot(y)-tot(x):so==='name'?(x,y)=>x.name.localeCompare(y.name,'lt'):(x,y)=>{const a=pm[x.planId]||{},b=pm[y.planId]||{};return (a.year||0)-(b.year||0)||byO(a,b)||x.planId.localeCompare(y.planId)||byO(x,y)});
   $('ilist').innerHTML=a.length?`<p class="mut" style="margin-bottom:8px">${lt(a.length,'įrašas','įrašai','įrašų')} · ${eur(a.reduce((t,i)=>t+tot(i),0))}</p>`+itab(a,1):'<p class="empty">Prekių pagal šį filtrą nėra. Pridėkite naują arba pakeiskite filtrą.</p>';
 }
 function draw(){
@@ -333,7 +355,7 @@ $('exp').onclick=()=>{const m=$('expm');m.hidden=!m.hidden;$('exp').setAttribute
 $('expm').onclick=e=>{const b=e.target.closest('[data-x]');if(b)doX(b.dataset.x)};
 addEventListener('click',e=>{if(!e.target.closest('#um'))$('usrm').hidden=true;if(!e.target.closest('#xm')){$('expm').hidden=true;$('exp').setAttribute('aria-expanded','false')}});
 document.querySelector('main').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const id=b.dataset.id,p=plan.find(p=>p.id===id);
-  ({item:()=>itemForm(id),askq:()=>askForm(id),cpi:()=>copyItem(id),newi:()=>itemForm(null,id),line:()=>lineForm(id),year:()=>yearForm(id),copy:()=>copyForm(id),
+  ({item:()=>itemForm(id),askq:()=>askForm(id),cpi:()=>copyItem(id),up:()=>step(id,true),dn:()=>step(id,false),newi:()=>itemForm(null,id),line:()=>lineForm(id),year:()=>yearForm(id),copy:()=>copyForm(id),
     tog:()=>{open.has(id)?open.delete(id):open.add(id);drawPlan();document.querySelectorAll('.w').forEach(e=>e.hidden=!canW);document.querySelector(`[data-a=tog][data-id="${CSS.escape(id)}"]`)?.focus()},
     done:()=>act([['update','plan/'+id,{done:!p.done}]],p.done?'Eilutė vėl detalizuojama':'Eilutės detalizavimas baigtas'),
     goto:()=>{for(const k of['q','pg','ps'])$(k).value='';open.add(id);location.hash='planas';setTimeout(()=>$('l-'+id)?.scrollIntoView({block:'center'}),120)},
@@ -346,14 +368,14 @@ $('ps').innerHTML='<option value="">Visos būsenos</option>'+[...Object.entries(
 $('is').innerHTML='<option value="">Visi statusai</option>'+STAT.map(s=>`<option>${s}</option>`).join('');
 $('ia').innerHTML='<option value="">Visos užklausos</option>'+Object.entries(ASKF).map(([k,t])=>`<option value="${k}">${t}</option>`).join('');
 for(const k of['q','pg','ps','iq','is','io','ia','iso'])$(k).addEventListener('input',draw);
-$('addl').onclick=()=>lineForm();$('addi').onclick=()=>itemForm(null,'');
+$('ordb').onclick=()=>{ordM=!ordM;draw()};$('addl').onclick=()=>lineForm();$('addi').onclick=()=>itemForm(null,'');
 const route=()=>{const h=location.hash.slice(1);tab=['apzvalga','planas','prekes','istorija'].includes(h)||(h==='komanda'&&me?.role==='admin')?h:'apzvalga';draw();if(!on)return;if(tab==='istorija')drawHist();if(tab==='komanda')drawTeam()};
-addEventListener('hashchange',()=>{if(!on&&api&&!$('auth').hidden&&!me)return drawAuth();route();scrollTo(0,0)});
+addEventListener('hashchange',()=>{if(!on&&api&&!$('auth').hidden&&!me)return drawAuth();ordM=false;route();scrollTo(0,0)});
 
 /* ---------- istorija ir komanda ---------- */
-const FN={name:'pavadinimas',qty:'kiekis',kits:'komplektai',net:'kaina be PVM',price:'kaina su PVM',vat:'PVM tarifas',ask:'reikia susisiekti',asked:'susisiekta',askedOn:'susisiekimo data',replied:'gautas atsakymas',status:'statusas',note:'pastabos',group:'grupė',planId:'plano eilutė',alloc:'skirta suma',done:'detalizavimas baigtas',offers:'tiekėjai'};
+const FN={name:'pavadinimas',qty:'kiekis',kits:'komplektai',net:'kaina be PVM',price:'kaina su PVM',vat:'PVM tarifas',ask:'reikia susisiekti',asked:'susisiekta',askedOn:'susisiekimo data',replied:'gautas atsakymas',status:'statusas',note:'pastabos',group:'grupė',planId:'plano eilutė',alloc:'skirta suma',done:'detalizavimas baigtas',offers:'tiekėjai',order:'vieta sąraše'};
 const val=(k,v)=>v==null||v===''?'tuščia':v===true?'taip':v===false?'ne':k==='offers'?v.map(o=>(o.vendor||'be pavadinimo')+(o.price>0?' '+eu2(o.price)+' su PVM':'')+(o.ask?` (${[ASK[o.ask].toLowerCase(),o.askedOn,o.askNote].filter(Boolean).join(', ')})`:'')).join(', ')||'tuščia':typeof v==='number'?(['price','net','alloc'].includes(k)?eu2(v):k==='vat'?v+' %':fq.format(v)):String(v);
-const dif=h=>h.action!=='update'?'':Object.keys(FN).filter(k=>JSON.stringify(h.old?.[k]??null)!==JSON.stringify(h.new?.[k]??null)).map(k=>`${FN[k]}: ${val(k,h.old?.[k])} → ${val(k,h.new?.[k])}`).join('; ');
+const dif=h=>h.action!=='update'?'':Object.keys(FN).filter(k=>JSON.stringify(h.old?.[k]??null)!==JSON.stringify(h.new?.[k]??null)).map(k=>k==='order'?'pakeista vieta sąraše':`${FN[k]}: ${val(k,h.old?.[k])} → ${val(k,h.new?.[k])}`).join('; ');
 let hs=[];
 async function drawHist(more){const el=$('istorija');if(!more){hs=[];el.innerHTML='<p class="mut">Kraunama…</p>'}
   try{const a=await api.history(more?hs.at(-1)?.id:null);hs.push(...a);

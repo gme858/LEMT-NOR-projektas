@@ -44,6 +44,10 @@ Mygtukas „Instrukcija“ atidaro `instrukcija.pdf`. Atnaujinus PDF, `index.htm
 
 Įvedama kaina be PVM arba su PVM ir tarifas (21 % arba 0 %), kita kaina apskaičiuojama. Biudžetas, rezervas ir geriausias pasiūlymas skaičiuojami su PVM. Senesnių įrašų kainos laikomos kainomis su PVM, kol tarifas nenurodytas.
 
+## Plano eilučių tvarka
+
+„Planas“ → „Keisti tvarką“: eilutės tempiamos arba perkeliamos rodyklėmis tų pačių metų viduje. Tvarka bendra visai komandai ir naudojama visuose sąrašuose bei eksportuose. Eilučių numeriai (ID) nesikeičia.
+
 ## Prekės kopijavimas
 
 „Kopijuoti“ prie prekės nukopijuoja ją į vieną ar kelias kitas plano eilutes, kiekvienoje galima nurodyti kitą kiekį. Kopijos statusas „Planuojama“. Kopijuojant tais pačiais metais užklausų būsenos išlieka, į kitus metus – pradedamos iš naujo. Vėliau kopijos viena nuo kitos nepriklauso.
