@@ -117,3 +117,46 @@ grant execute on function public.my_role(), public.my_name() to authenticated;
 
 -- Pakeitimai iškart pasiekia kitus prisijungusius
 alter publication supabase_realtime add table public.records;
+
+-- ============ Paskyros ir rolės (antras etapas) ============
+-- Paskyras kuria tik administratorius: vartotojo vardas, rolė ir laikinas slaptažodis
+drop trigger emt_on_signup on auth.users;
+drop function public.on_signup();
+alter table public.members rename column email to username;
+alter table public.members add constraint members_username_key unique (username);
+alter table public.members add column must_change boolean not null default true;
+
+create or replace function public.my_name() returns text language sql stable security definer set search_path = '' as
+$$ select coalesce(nullif(name, ''), username) from public.members where user_id = auth.uid() $$;
+
+-- Leidimai sukurti paskyrą. Juos įrašo tik serverio funkcija „team“.
+create table public.invites (
+  username text primary key check (username ~ '^[a-z0-9][a-z0-9._-]{2,39}$'),
+  name text not null default '',
+  role text not null check (role in ('viewer','editor','admin')),
+  must_change boolean not null default true
+);
+-- Vienkartinis pirmojo administratoriaus kodas (saugoma tik jo maiša)
+create table public.setup_codes (hash text primary key);
+
+-- Be leidimo paskyra nesukuriama, todėl savarankiška registracija neįmanoma
+create function public.on_new_user() returns trigger language plpgsql security definer set search_path = '' as $$
+declare i public.invites;
+begin
+  delete from public.invites where username || '@emt.invalid' = lower(new.email) returning * into i;
+  if i.username is null then raise exception 'not_invited'; end if;
+  insert into public.members (user_id, username, name, role, must_change) values (new.id, i.username, i.name, i.role, i.must_change);
+  return new;
+end $$;
+create trigger emt_on_new_user after insert on auth.users for each row execute function public.on_new_user();
+
+-- Žmogus pasikeitė laikiną slaptažodį
+create function public.password_changed() returns void language sql security definer set search_path = '' as
+$$ update public.members set must_change = false where user_id = auth.uid() $$;
+
+alter table public.invites enable row level security;
+alter table public.setup_codes enable row level security;
+revoke all on public.invites, public.setup_codes from anon, authenticated;
+grant all on public.invites, public.setup_codes, public.members to service_role;
+revoke execute on function public.on_new_user(), public.password_changed() from public, anon, authenticated;
+grant execute on function public.password_changed() to authenticated;

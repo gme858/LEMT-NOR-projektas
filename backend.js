@@ -79,10 +79,16 @@ window.EMT = (() => {
   return {
     db, live,
     session: async () => (await sb.auth.getSession()).data.session,
-    signIn: async (email, password) => { const { error } = await sb.auth.signInWithPassword({ email, password }); if (error) throw error; },
-    signUp: async (email, password, name) => { const { data, error } = await sb.auth.signUp({ email, password, options: { data: { name } } }); if (error) throw error; return !!data.session; },
+    signIn: async (username, password) => { const { error } = await sb.auth.signInWithPassword({ email: username.trim().toLowerCase() + '@emt.invalid', password }); if (error) throw error; },
+    /* paskyras kuria serverio funkcija: setup, create, reset, delete */
+    team: async (action, body) => {
+      const { data, error } = await sb.functions.invoke('team', { body: { action, ...body } });
+      if (error) throw fail('unavailable', error.message);
+      if (data.error) throw fail(data.error);
+      return data;
+    },
     signOut: async () => { await sb.auth.signOut({ scope: 'local' }); location.hash = ''; location.reload(); },
-    password: async password => { const { error } = await sb.auth.updateUser({ password }); if (error) throw error; },
+    password: async password => { const { error } = await sb.auth.updateUser({ password }); if (error) throw error; ok(await sb.rpc('password_changed')); },
     me: async () => { const s = (await sb.auth.getSession()).data.session; return s && ok(await sb.from('members').select('*').eq('user_id', s.user.id))[0]; },
     members: async () => ok(await sb.from('members').select('*').order('created_at')),
     setRole: async (id, role) => { if (!ok(await sb.from('members').update({ role }).eq('user_id', id).select()).length) throw fail('denied'); },
