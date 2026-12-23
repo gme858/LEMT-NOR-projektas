@@ -99,7 +99,7 @@ function drawOver(){
   <div><h2>Didžiausios neišskaidytos sumos</h2><ul class="todo">${big.map(x=>`<li><button class="lk" data-a="goto" data-id="${esc(x.p.id)}">${esc(x.p.name)}</button><span class="num">${eur(x.left)}</span><span class="sm mut">${esc(x.p.id)} · ${esc(x.p.group)}</span></li>`).join('')||'<li class="mut">Viskas detalizuota.</li>'}</ul></div></div>${Math.abs(bestSum)>.005?`<p class="sm mut" style="margin-top:14px">Perkant pagal geriausius pasiūlymus išlaidos būtų ${eur(Math.abs(bestSum))} ${bestSum>0?'mažesnės':'didesnės'}, nei numatyta.</p>`:''}${grp}`;
 }
 const H=['Prekė ar paslauga','Kiekis','Vnt. kaina','Suma','Geriausias pasiūlymas','Kainos užklausa','Statusas'];
-function itab(a,wp){return `<table class="stack"><thead><tr>${H.map((h,n)=>`<th${n>0&&n<4?' class="n"':''}>${h}</th>`).join('')}</tr></thead><tbody>${a.map(i=>{const b=best(i),u=unit(i);return `<tr><td><button class="lk" data-a="item" data-id="${esc(i.id)}">${esc(i.name)}</button>${wp?`<div class="sm mut">${esc(i.planId)} · ${esc(plan.find(p=>p.id===i.planId)?.name||'eilutė ištrinta')}</div>`:''}${i.note?`<div class="sm mut">${esc(i.note)}</div>`:''}</td>
+function itab(a,wp){return `<table class="stack"><thead><tr>${H.map((h,n)=>`<th${n>0&&n<4?' class="n"':''}>${h}</th>`).join('')}</tr></thead><tbody>${a.map(i=>{const b=best(i),u=unit(i);return `<tr><td><button class="lk" data-a="item" data-id="${esc(i.id)}">${esc(i.name)}</button>${wp?`<div class="sm mut">${esc(i.planId)} · ${esc(plan.find(p=>p.id===i.planId)?.name||'eilutė ištrinta')}</div>`:''}${i.note?`<div class="sm mut">${esc(i.note)}</div>`:''}<button class="lk sm w cpi" data-a="cpi" data-id="${esc(i.id)}" aria-label="Kopijuoti į kitą plano eilutę: ${esc(i.name)}">Kopijuoti</button></td>
 <td class="n num" data-l="Kiekis"><span>${fq.format(cnt(i))}${i.kits>1?`<div class="sm mut">${fq.format(i.qty??0)} × ${fq.format(i.kits)} kompl.</div>`:''}</span></td><td class="n num" data-l="Vnt. kaina"><span>${u==null?'–':two(u,unitN(i))}${i.price==null&&b?'<div class="sm mut">iš pasiūlymo</div>':''}</span></td><td class="n num" data-l="Suma">${u==null?'–':two(u,unitN(i),cnt(i))}</td>
 <td data-l="Geriausias"><span>${b?`<span>${url(b.url)?`<a href="${esc(b.url)}" target="_blank" rel="noopener" style="color:inherit">${esc(b.vendor||'Tiekėjas '+(b.n+1))}</a>`:esc(b.vendor||'Tiekėjas '+(b.n+1))}<div class="sm">${two(b.price,b.net)}</div></span>`:'<span class="mut">kainų dar nėra</span>'}<div class="sm mut">${lt(vend(i),'tiekėjas','tiekėjai','tiekėjų')}, su kaina ${priced(i)}</div>${few(i)}</span></td>
 <td data-l="Užklausa"><div class="asl">${askO(i).map(o=>`<div><span class="sm">${esc(vn(o))}</span><strong class="sm ask-${o.ask}">${ASK[o.ask]}${o.askedOn?`, ${esc(o.askedOn)}`:''}</strong>${o.askNote?`<span class="sm mut nt">${esc(o.askNote)}</span>`:''}</div>`).join('')||'<span class="mut">Nereikia</span>'}<button class="lk sm w" data-a="${i.offers?.length?'askq':'item'}" data-id="${esc(i.id)}" aria-label="Kainos užklausa: ${esc(i.name)}">${askO(i).length?'Keisti':'Pažymėti'}</button></div></td>
@@ -245,6 +245,30 @@ function copyForm(id){const p=plan.find(p=>p.id===id),n=of(id).length;
     $('ct').innerHTML=`<option value="">Nauja plano eilutė (${eur(p.qty*p.price)})</option>`+(n?ps.map(q=>`<option value="${esc(q.id)}" ${q===m?'selected':''}>Esama ${esc(q.id)} ${esc(q.name.slice(0,80))}</option>`).join(''):'')};
   $('frm').oninput=c;c()}
 
+/* viena prekė kopijuojama į kelias plano eilutes, kiekvienoje – savo kiekis. Kopijos vėliau viena nuo kitos nepriklauso */
+function copyItem(id){const it=items.find(i=>i.id===id),src=plan.find(p=>p.id===it.planId),nm=x=>x.trim().toLowerCase();let R=[{p:'',q:it.qty,k:it.kits||1}];
+  const opts=planOpts().replace(`<option value="${esc(it.planId)}">`,`<option value="${esc(it.planId)}" disabled>`),nO=(it.offers||[]).length;
+  const row=(r,n)=>`<fieldset data-n="${n}"><legend>Kopija ${n+1}</legend><label class="w2">Plano eilutė<select class="f" id="cp${n}">${opts}</select></label><div class="cpq"><label>Kiekis<input class="f" id="cq${n}" value="${inp(r.q)}" ${D} autocomplete="off"></label><label>Komplektų skaičius<input class="f" id="ck${n}" value="${inp(r.k)}" ${D} autocomplete="off"></label></div><div class="sm" id="cn${n}" style="grid-column:1/-1"></div>${R.length>1?`<button type="button" class="lk sm" data-rm="${n}" style="justify-self:start">Pašalinti šią kopiją</button>`:''}</fieldset>`;
+  show('cpi',id,'Kopijuoti prekę į kitą plano eilutę',`<p>${esc(it.name)}</p><p class="sm mut" style="margin-bottom:14px">Dabar yra: ${esc(it.planId)} ${esc(src?.name||'')}</p><div class="fg"><div id="crs" class="crs"></div><div style="grid-column:span 6"><button type="button" class="b" id="cadd">Pridėti dar vieną eilutę</button></div>${nO?`<label class="chk"><input type="checkbox" id="cof" checked>Kopijuoti ir tiekėjus su kainomis (${nO})</label>`:''}</div>`,save,{ok:'Kopijuoti'});
+  const read=()=>{R=R.map((r,n)=>({p:$('cp'+n).value,q:num($('cq'+n).value),k:num($('ck'+n).value)}))};
+  const make=r=>{const same=plan.find(p=>p.id===r.p)?.year===src?.year,{id:_,...x}=it;return{...x,planId:r.p,qty:r.q,kits:r.k??1,status:'Planuojama',offers:!nO||!$('cof').checked?[]:(it.offers||[]).map(o=>o.ask&&!same?{...o,ask:'need',askedOn:'',askNote:''}:{...o})}};
+  /* likutis skaičiuojamas įvertinus ir kitas šiame lange į tą pačią eilutę dedamas kopijas */
+  const info=()=>R.forEach((r,n)=>{const e=$('cn'+n),p=plan.find(p=>p.id===r.p);if(!p||!(r.q>=0)||Number.isNaN(r.k)){e.textContent='';return}
+    const l=L(p),t=tot(make(r)),sum=R.filter(x=>x.p===r.p&&x.q>=0&&!Number.isNaN(x.k)).reduce((a,x)=>a+tot(make(x)),0),left=l.pl-l.det-sum,dup=l.its.some(i=>nm(i.name)===nm(it.name))||R.filter(x=>x.p===r.p).length>1;
+    e.innerHTML=`${t?`Suma ${eu2(t)} su PVM. `:''}<span class="${left<-.005?'bad':'mut'}">${left<-.005?`Viršys plano eilutę ${eu2(-left)}.`:`Eilutėje dar liks ${eu2(left)}.`}</span>${dup?'<div class="bad">Tokia prekė šioje eilutėje jau yra. Kopijuojant bus dar viena.</div>':''}`});
+  const draw=()=>{$('crs').innerHTML=R.map(row).join('');R.forEach((r,n)=>$('cp'+n).value=r.p);info()};
+  $('frm').oninput=e=>{const n=/^cp(\d+)$/.exec(e.target.id)?.[1];
+    /* jei komplektų buvo tiek, kiek numatyta senoje eilutėje, siūlomas naujos eilutės kiekis */
+    if(n!=null&&it.kits>1&&it.kits===src?.qty){const p=plan.find(p=>p.id===e.target.value);if(p)$('ck'+n).value=inp(p.qty)}
+    read();info()};
+  $('frm').onclick=e=>{const n=e.target.dataset?.rm;if(n!=null){read();R.splice(+n,1);draw()}};
+  $('cadd').onclick=()=>{read();R.push({p:'',q:it.qty,k:it.kits||1});draw();$('cp'+(R.length-1)).focus()};draw();
+  async function save(){read();for(let n=0;n<R.length;n++){const r=R[n];if(!r.p)return bad('Pasirinkite plano eilutę.','cp'+n);if(r.q==null||!(r.q>=0))return bad('Kiekis turi būti skaičius.','cq'+n);if(Number.isNaN(r.k))return bad('Komplektų skaičius turi būti skaičius.','ck'+n)}
+    /* įrašytos kopijos iš lango išimamos, kad nutrūkus ryšiui ir bandant dar kartą nebūtų dublikatų */
+    let o=Math.max(0,...items.map(i=>i.order||0));const w=[],to=[];
+    try{while(R.length){const p='items/'+crypto.randomUUID();await put([['set',p,{...make(R[0]),order:++o}]]);w.push(['del',p]);to.push(R[0].p);open.add(R[0].p);R.shift()}}catch(e){draw();throw e}
+    toast(to.length>1?`Nukopijuota į ${lt(to.length,'eilutę','eilutes','eilučių')}`:`Nukopijuota į ${to[0]}`,()=>act(w,'Kopijavimas atšauktas'))}}
+
 /* ---------- eksportas ---------- */
 const stamp=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 async function save(name,data){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data]));a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),20000);toast('Failas paruoštas')}
@@ -309,7 +333,7 @@ $('exp').onclick=()=>{const m=$('expm');m.hidden=!m.hidden;$('exp').setAttribute
 $('expm').onclick=e=>{const b=e.target.closest('[data-x]');if(b)doX(b.dataset.x)};
 addEventListener('click',e=>{if(!e.target.closest('#um'))$('usrm').hidden=true;if(!e.target.closest('#xm')){$('expm').hidden=true;$('exp').setAttribute('aria-expanded','false')}});
 document.querySelector('main').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const id=b.dataset.id,p=plan.find(p=>p.id===id);
-  ({item:()=>itemForm(id),askq:()=>askForm(id),newi:()=>itemForm(null,id),line:()=>lineForm(id),year:()=>yearForm(id),copy:()=>copyForm(id),
+  ({item:()=>itemForm(id),askq:()=>askForm(id),cpi:()=>copyItem(id),newi:()=>itemForm(null,id),line:()=>lineForm(id),year:()=>yearForm(id),copy:()=>copyForm(id),
     tog:()=>{open.has(id)?open.delete(id):open.add(id);drawPlan();document.querySelectorAll('.w').forEach(e=>e.hidden=!canW);document.querySelector(`[data-a=tog][data-id="${CSS.escape(id)}"]`)?.focus()},
     done:()=>act([['update','plan/'+id,{done:!p.done}]],p.done?'Eilutė vėl detalizuojama':'Eilutės detalizavimas baigtas'),
     goto:()=>{for(const k of['q','pg','ps'])$(k).value='';open.add(id);location.hash='planas';setTimeout(()=>$('l-'+id)?.scrollIntoView({block:'center'}),120)},

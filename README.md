@@ -44,6 +44,10 @@ Mygtukas „Instrukcija“ atidaro `instrukcija.pdf`. Atnaujinus PDF, `index.htm
 
 Įvedama kaina be PVM arba su PVM ir tarifas (21 % arba 0 %), kita kaina apskaičiuojama. Biudžetas, rezervas ir geriausias pasiūlymas skaičiuojami su PVM. Senesnių įrašų kainos laikomos kainomis su PVM, kol tarifas nenurodytas.
 
+## Prekės kopijavimas
+
+„Kopijuoti“ prie prekės nukopijuoja ją į vieną ar kelias kitas plano eilutes, kiekvienoje galima nurodyti kitą kiekį. Kopijos statusas „Planuojama“. Kopijuojant tais pačiais metais užklausų būsenos išlieka, į kitus metus – pradedamos iš naujo. Vėliau kopijos viena nuo kitos nepriklauso.
+
 ## Kainos užklausa
 
 Prie kiekvieno tiekėjo žymima užklausos būsena (nereikia, reikia susisiekti, laukiama atsakymo, atsakymas gautas), susisiekimo data (neprivaloma) ir pastabos. Prekių sąraše matomos visų prekės tiekėjų užklausos, jas galima keisti neatidarius prekės ir filtruoti. Kopijuojant į kitus metus užklausos pradedamos iš naujo.

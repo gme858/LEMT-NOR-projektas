@@ -115,3 +115,4 @@ legend{font-size:14px;font-weight:600;padding-inline:6px}.fg fieldset label{grid
 .ov p+.gr{margin-top:12px}
 .hlp{display:inline-flex;align-items:center;text-decoration:none}
 .few{width:fit-content;margin-top:4px;padding:1px 8px;border-radius:4px;font-weight:600;background:light-dark(#fdf0d5,#3d2f12);color:light-dark(#7a4a00,#ffcf7a)}
+.cpi{display:block;margin-top:4px;font-weight:500;color:var(--mut)}.crs{grid-column:1/-1;display:grid;gap:14px}.cpq{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
