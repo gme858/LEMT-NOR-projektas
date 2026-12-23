@@ -112,7 +112,7 @@ revoke all on public.members, public.records, public.history from anon, authenti
 grant select on public.members, public.history to authenticated;
 grant update (role) on public.members to authenticated;
 grant select, insert, update, delete on public.records to authenticated;
-revoke execute on all functions in schema public from public, anon;
+revoke execute on all functions in schema public from public, anon, authenticated;
 grant execute on function public.my_role(), public.my_name() to authenticated;
 
 -- Pakeitimai iškart pasiekia kitus prisijungusius
