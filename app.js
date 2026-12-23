@@ -17,6 +17,10 @@ const best=i=>(i.offers||[]).reduce((b,o,n)=>o.price>0&&(!b||o.price<b.price)?{.
 const cnt=i=>(i.qty??0)*(i.kits||1);
 const unit=i=>i.price??best(i)?.price??null;
 const tot=i=>(unit(i)??0)*cnt(i);
+/* price – su PVM (pagal ją skaičiuojamas biudžetas), net – be PVM, vat – 21, 0 arba null, kai tarifas nenurodytas */
+const r6=n=>Math.round(n*1e6)/1e6;
+const unitN=i=>i.price!=null?i.net??null:best(i)?.net??null;
+const two=(g,n,q=1)=>`<span class="num">${eu2(g*q)} <span class="sm mut">su PVM</span><div class="sm mut">${n==null?'be PVM nenurodyta':eu2(n*q)+' be PVM'}</div></span>`;
 const vend=i=>(i.offers||[]).filter(o=>o.vendor||o.url||o.price>0).length;
 const priced=i=>(i.offers||[]).filter(o=>o.price>0).length;
 const of=id=>items.filter(i=>i.planId===id);
@@ -37,7 +41,7 @@ function drawYears(){
   $('yrs').innerHTML=ys.map(([y,r])=>`<button class="yr" data-y="${y}" aria-pressed="${year===String(y)}"><b>${y}</b><div class="yb"><i style="width:${r.pl/mx*100}%"></i><i class="d" style="width:${r.det/mx*100}%"></i>${r.alloc!=null&&r.fc>r.alloc?`<i class="o" style="left:${r.alloc/mx*100}%;width:${(r.fc-r.alloc)/mx*100}%"></i>`:''}${r.alloc!=null?`<u style="left:calc(${r.alloc/mx*100}% - 1px)"></u>`:''}</div><span class="num"><strong>${eur(r.pl)}</strong>${r.res==null?'skirta suma neįvesta':r.res<-.005?`<span class="ov">viršyta ${eur(-r.res)}</span>`:`rezervas ${eur(r.res)}`}</span></button>`).join('')
    +`<div class="key"><span><i style="background:#2f587f"></i>suplanuota</span><span><i style="background:var(--sky)"></i>detalizuota</span><span><i style="background:#fff;width:3px"></i>skirta suma</span></div>`;
   $('yf').innerHTML=['all',...years()].map(y=>`<button data-y="${y}" aria-pressed="${year===String(y)}">${y==='all'?'Visi metai':y}</button>`).join('');
-  $('xyear').hidden=year==='all';$('xyear').textContent=`Excel – tik ${year} m.`;
+  $('xyear').hidden=year==='all';$('xyear').textContent=`Atsisiųsti Excel – tik ${year} m.`;
 }
 function drawOver(){
   const r=Y(year),nm=year==='all'?'2027–2030 m.':year+' m.';
@@ -49,11 +53,13 @@ function drawOver(){
   const ss=STAT.map(s=>{const a=its.filter(i=>i.status===s);return{s,n:a.length,e:a.reduce((t,i)=>t+tot(i),0)}}),sm=Math.max(1,...ss.map(x=>x.n));
   const big=plan.filter(p=>inY(p.year)&&!p.done).map(p=>({p,l:L(p)})).map(x=>({...x,left:x.l.pl-x.l.det})).filter(x=>x.left>0).sort((a,b)=>b.left-a.left).slice(0,6);
   const miss=its.filter(i=>priced(i)<3&&i.status!=='Įsigyta').sort((a,b)=>tot(b)-tot(a));
+  const pr=its.filter(i=>unit(i)>0),nn=pr.filter(i=>unitN(i)==null).length,netS=pr.reduce((t,i)=>t+(unitN(i)??0)*cnt(i),0);
+  const netT=!pr.length?'':nn===pr.length?'be PVM: tarifai dar nenurodyti':nn?`be PVM ${eur(netS)} (${lt(nn,'prekei','prekėms','prekių')} tarifas nenurodytas)`:`be PVM ${eur(netS)}`;
   const bestSum=its.filter(best).reduce((s,i)=>s+tot(i)-best(i).price*cnt(i),0);
   $('apzvalga').innerHTML=`<p class="ver">${esc(v)}</p>
-  <dl class="kf"><div><dt>Skirta suma</dt><dd class="num">${r.alloc==null?'–':eur(r.alloc)}${year!=='all'?`<small><button class="lk w" data-a="year" data-id="${esc(year)}">${r.alloc==null?'Įvesti':'Keisti'}</button></small>`:''}</dd></div>
+  <p class="sm mut" style="margin-bottom:8px">Visos sumos su PVM, jei nenurodyta kitaip.</p><dl class="kf"><div><dt>Skirta suma</dt><dd class="num">${r.alloc==null?'–':eur(r.alloc)}${year!=='all'?`<small><button class="lk w" data-a="year" data-id="${esc(year)}">${r.alloc==null?'Įvesti':'Keisti'}</button></small>`:''}</dd></div>
   <div><dt>Suplanuota</dt><dd class="num">${eur(r.pl)}<small>${lt(r.n,'plano eilutė','plano eilutės','plano eilučių')}</small></dd></div>
-  <div><dt>Detalizuota</dt><dd class="num">${eur(r.det)}<small>${r.pl?(r.det/r.pl*100).toFixed(1).replace('.',','):0} % plano</small></dd></div>
+  <div><dt>Detalizuota</dt><dd class="num">${eur(r.det)}<small>${r.pl?(r.det/r.pl*100).toFixed(1).replace('.',','):0} % plano<br>${netT}</small></dd></div>
   <div><dt>Rezervas</dt><dd class="num ${r.res<-.005?'bad':''}">${r.res==null?'–':eur(r.res)}<small>skirta minus numatomos išlaidos</small></dd></div></dl>
   <div class="two"><div><h2>Biudžetas pagal grupes</h2>${gs.map(x=>`<div class="gr"><span>${esc(x.g)}</span><span class="num">${eur(x.pl)}</span><div class="tr" title="Detalizuota ${eur(x.det)}"><i class="pl" style="width:${x.pl/gm*100}%"></i><i class="${x.det>x.pl+.005?'o':''}" style="width:${x.det/gm*100}%"></i></div></div>`).join('')||'<p class="empty">Šiems metams plano eilučių dar nėra.</p>'}</div>
   <div><h2>Prekės pagal statusą</h2>${ss.map(x=>`<div class="gr"><span>${esc(x.s)}</span><span class="num">${x.n} · ${eur(x.e)}</span><div class="tr"><i style="width:${x.n/sm*100}%"></i></div></div>`).join('')}${Math.abs(bestSum)>.005?`<p class="sm mut" style="margin-top:12px">Perkant pagal geriausius pasiūlymus išlaidos būtų ${eur(Math.abs(bestSum))} ${bestSum>0?'mažesnės':'didesnės'}, nei numatyta.</p>`:''}</div>
@@ -62,8 +68,8 @@ function drawOver(){
 }
 const H=['Prekė ar paslauga','Kiekis','Vnt. kaina','Suma','Geriausias pasiūlymas','Tiekėjai','Statusas'];
 function itab(a,wp){return `<table class="stack"><thead><tr>${H.map((h,n)=>`<th${n>0&&n<4?' class="n"':''}>${h}</th>`).join('')}</tr></thead><tbody>${a.map(i=>{const b=best(i),u=unit(i);return `<tr><td><button class="lk" data-a="item" data-id="${esc(i.id)}">${esc(i.name)}</button>${wp?`<div class="sm mut">${esc(i.planId)} · ${esc(plan.find(p=>p.id===i.planId)?.name||'eilutė ištrinta')}</div>`:''}${i.note?`<div class="sm mut">${esc(i.note)}</div>`:''}</td>
-<td class="n num" data-l="Kiekis"><span>${fq.format(cnt(i))}${i.kits>1?`<div class="sm mut">${fq.format(i.qty??0)} × ${fq.format(i.kits)} kompl.</div>`:''}</span></td><td class="n num" data-l="Vnt. kaina"><span>${u==null?'–':eu2(u)}${i.price==null&&b?'<div class="sm mut">iš pasiūlymo</div>':''}</span></td><td class="n num" data-l="Suma">${u==null?'–':eu2(tot(i))}</td>
-<td data-l="Geriausias">${b?`<span>${url(b.url)?`<a href="${esc(b.url)}" target="_blank" rel="noopener" style="color:inherit">${esc(b.vendor||'Tiekėjas '+(b.n+1))}</a>`:esc(b.vendor||'Tiekėjas '+(b.n+1))}<div class="sm num">${eu2(b.price)} vnt. · ${eu2(b.price*cnt(i))}</div></span>`:'<span class="mut">kainų dar nėra</span>'}</td>
+<td class="n num" data-l="Kiekis"><span>${fq.format(cnt(i))}${i.kits>1?`<div class="sm mut">${fq.format(i.qty??0)} × ${fq.format(i.kits)} kompl.</div>`:''}</span></td><td class="n num" data-l="Vnt. kaina"><span>${u==null?'–':two(u,unitN(i))}${i.price==null&&b?'<div class="sm mut">iš pasiūlymo</div>':''}</span></td><td class="n num" data-l="Suma">${u==null?'–':two(u,unitN(i),cnt(i))}</td>
+<td data-l="Geriausias">${b?`<span>${url(b.url)?`<a href="${esc(b.url)}" target="_blank" rel="noopener" style="color:inherit">${esc(b.vendor||'Tiekėjas '+(b.n+1))}</a>`:esc(b.vendor||'Tiekėjas '+(b.n+1))}<div class="sm">${two(b.price,b.net)}</div></span>`:'<span class="mut">kainų dar nėra</span>'}</td>
 <td data-l="Tiekėjai"><span class="${priced(i)<3?'mut':''}">${vend(i)}<div class="sm">su kaina ${priced(i)}</div></span></td>
 <td data-l="Statusas"><select data-st="${esc(i.id)}" aria-label="Statusas: ${esc(i.name)}" ${canW?'':'disabled'}>${STAT.map(s=>`<option ${s===i.status?'selected':''}>${s}</option>`).join('')}</select></td></tr>`}).join('')}</tbody></table>`}
 const byO=(a,b)=>(a.order||0)-(b.order||0);
@@ -72,7 +78,7 @@ function drawPlan(){
   for(const y of years().filter(inY)){
     const ps=plan.filter(p=>p.year===y&&(!g||p.group===g)).sort(byO).map(p=>({p,l:L(p)})).filter(({p,l})=>(!s||l.st===s)&&(!q||(p.id+' '+p.name+' '+(p.note||'')).toLowerCase().includes(q)||l.its.some(i=>i.name.toLowerCase().includes(q))));
     if(!ps.length&&year==='all')continue;
-    h+=`<div class="yh"><h2>${y}</h2><span class="num mut">${lt(ps.length,'eilutė','eilutės','eilučių')} · ${eur(ps.reduce((t,x)=>t+x.l.pl,0))}</span></div>`+(ps.map(({p,l})=>{const o=open.has(p.id);return `<div class="ln" id="l-${esc(p.id)}"><button class="lh" data-a="tog" data-id="${esc(p.id)}" aria-expanded="${o}"><svg width="12" height="14" viewBox="0 0 12 14" aria-hidden="true"><path d="M2 1l8 6-8 6z" fill="currentColor"/></svg><span><b>${esc(p.name)}</b><span class="sm mut">${esc(p.id)} · ${esc(p.group)} · ${fq.format(p.qty||0)} × ${eu2(p.price||0)}</span></span><span class="r num"><span><strong>${eur(l.pl)}</strong><span class="sm ${l.st==='over'?'bad':'mut'}">${ST[l.st]}</span></span>${bar(l.pl,l.det)}<span class="sm mut"><span>detalizuota ${eur(l.det)}</span></span></span></button>${o?lineIn(p,l):''}</div>`}).join('')||'<p class="empty">Nieko nerasta. Pakeiskite filtrą arba pridėkite naują eilutę.</p>');
+    h+=`<div class="yh"><h2>${y}</h2><span class="num mut">${lt(ps.length,'eilutė','eilutės','eilučių')} · ${eur(ps.reduce((t,x)=>t+x.l.pl,0))}</span></div>`+(ps.map(({p,l})=>{const o=open.has(p.id);return `<div class="ln" id="l-${esc(p.id)}"><button class="lh" data-a="tog" data-id="${esc(p.id)}" aria-expanded="${o}"><svg width="12" height="14" viewBox="0 0 12 14" aria-hidden="true"><path d="M2 1l8 6-8 6z" fill="currentColor"/></svg><span><b>${esc(p.name)}</b><span class="sm mut">${esc(p.id)} · ${esc(p.group)} · ${fq.format(p.qty||0)} × ${eu2(p.price||0)} su PVM${p.net!=null?` (${eu2(p.net)} be PVM)`:''}</span></span><span class="r num"><span><strong>${eur(l.pl)}</strong><span class="sm ${l.st==='over'?'bad':'mut'}">${ST[l.st]}</span></span>${bar(l.pl,l.det)}<span class="sm mut"><span>detalizuota ${eur(l.det)}</span></span></span></button>${o?lineIn(p,l):''}</div>`}).join('')||'<p class="empty">Nieko nerasta. Pakeiskite filtrą arba pridėkite naują eilutę.</p>');
   }
   $('plist').innerHTML=h||'<p class="empty">Nieko nerasta. Pakeiskite filtrą arba pridėkite naują eilutę.</p>';
 }
@@ -115,7 +121,7 @@ async function guard(path,ver,write,again){try{await write(ver);return true}catc
 const fld=(id,l,v,c='',x='')=>`<label class="${c}">${l}<input class="f" id="${id}" value="${esc(v)}" autocomplete="off" ${x}></label>`;
 const sel=(id,l,o,v,c='')=>`<label class="${c}">${l}<select class="f" id="${id}">${o.map(x=>`<option value="${esc(x)}" ${String(x)===String(v)?'selected':''}>${esc(x)}</option>`).join('')}</select></label>`;
 const D='inputmode="decimal"';
-function show(kind,key,title,body,save,o={}){cur={kind,key,save,ver:o.path?db.meta(o.path)?.version:undefined};if(o.path)body+=metaT(o.path);
+function show(kind,key,title,body,save,o={}){$('frm').onclick=null;cur={kind,key,save,ver:o.path?db.meta(o.path)?.version:undefined};if(o.path)body+=metaT(o.path);
   $('frm').innerHTML=`<h2>${esc(title)}</h2>${body}<div class="ft"><span class="err" id="err" role="alert" hidden></span>${o.del?'<button type="button" class="b l bad" id="del">Ištrinti</button>':''}<button type="button" class="b" id="cancel">Atšaukti</button>${canW||o.any?`<button class="b p">${esc(o.ok||'Išsaugoti')}</button>`:''}</div>`;
   $('cancel').onclick=close;if(o.del)$('del').onclick=o.del;if(!$('dlg').open)$('dlg').showModal();$('dlg').scrollTop=0}
 const close=()=>{$('dlg').close();cur=null};
@@ -124,34 +130,49 @@ const bad=(m,id)=>{$('err').textContent=m;$('err').hidden=false;$(id)?.focus();r
 $('frm').addEventListener('submit',async e=>{e.preventDefault();if(!cur)return;const b=$('frm').querySelector('.ft .p');b.disabled=true;try{if(await cur.save()!==false)close()}catch(x){bad(errT(x))}b.disabled=false});
 const planOpts=()=>`<option value="">Pasirinkite…</option>`+years().map(y=>`<optgroup label="${y}">${plan.filter(p=>p.year===y).sort(byO).map(p=>`<option value="${esc(p.id)}">${esc(p.id)} ${esc(p.name.slice(0,90))}</option>`).join('')}</optgroup>`).join('');
 
-function itemForm(id,pid,n){
-  const it=items.find(i=>i.id===id),v=it||{planId:pid||'',offers:[],status:'Planuojama',kits:1};
-  n=Math.max(3,n||0,(v.offers||[]).length);let auto=!it;
-  const off=k=>{const o=v.offers?.[k]||{};return `<fieldset id="fs${k}"><legend>Tiekėjas ${k+1}<span id="ob${k}"></span></legend>${fld('ov'+k,'Pavadinimas',o.vendor)}${fld('op'+k,'Vnt. kaina, €',inp(o.price),'',D)}${fld('ou'+k,'Nuoroda',o.url,'w2','inputmode="url" placeholder="https://"')}<div class="sm mut" id="ot${k}" style="grid-column:1/-1"></div></fieldset>`};
+/* kainos laukas: be PVM, tarifas, su PVM. Įvedus vieną kainą, kita apskaičiuojama. */
+const PC={};
+const pv=v=>v==null||Number.isNaN(v)?'':inp(Math.round(v*100)/100);
+const other=s=>{const v=s.vat;if(s.by==='net')s.price=s.net==null||Number.isNaN(s.net)?s.net:v==null?null:r6(s.net*(1+v/100));else s.net=s.price==null||Number.isNaN(s.price)?s.price:v==null?null:r6(s.price/(1+v/100))};
+const pcOf=o=>({price:o?.price??null,net:o?.net??null,vat:o?.vat??(o?.price!=null?null:21),by:o?.by||'gross'});
+function pc(id,o,l){const s=PC[id]=pcOf(o);return `<div class="pc" data-pc="${id}"><label>${l} be PVM, €<input class="f" id="${id}n" data-k="net" ${D} autocomplete="off" value="${s.by==='net'?inp(s.net):pv(s.net)}"></label><label>PVM<select class="f" id="${id}v" data-k="vat">${s.vat==null?'<option value="">Nenurodytas</option>':''}<option value="21" ${s.vat===21?'selected':''}>21 %</option><option value="0" ${s.vat===0?'selected':''}>0 %</option></select></label><label>${l} su PVM, €<input class="f" id="${id}" data-k="price" ${D} autocomplete="off" value="${s.by==='gross'?inp(s.price):pv(s.price)}"></label><div class="sm mut" id="${id}t"></div></div>`}
+function pcSet(id,o){const s=PC[id]=pcOf(o);$(id+'n').value=s.by==='net'?inp(s.net):pv(s.net);$(id).value=s.by==='gross'?inp(s.price):pv(s.price);if(s.vat==null&&!$(id+'v').querySelector('[value=""]'))$(id+'v').insertAdjacentHTML('afterbegin','<option value="">Nenurodytas</option>');$(id+'v').value=s.vat==null?'':String(s.vat);pcT(id)}
+function pcIn(t){const w=t.closest?.('[data-pc]');if(!w)return;const id=w.dataset.pc,s=PC[id],k=t.dataset.k;
+  if(k==='vat')s.vat=t.value===''?null:+t.value;else{s[k]=num(t.value);s.by=k==='net'?'net':'gross';if(k==='net'&&s.vat==null&&s.net>0){s.vat=21;$(id+'v').value='21'}}
+  other(s);if(k!=='net'&&!(k==='vat'&&s.by==='net'))$(id+'n').value=pv(s.net);if(k!=='price'&&!(k==='vat'&&s.by==='gross'))$(id).value=pv(s.price);pcT(id)}
+const pcT=id=>{const s=PC[id];$(id+'t').textContent=s.price>0&&s.net!=null&&s.vat!=null?`PVM suma: ${eu2(s.price-s.net)}`:s.by==='net'&&s.net>0&&s.vat==null?'Pasirinkite PVM tarifą.':''};
+/* tuščia kaina saugoma be tarifo */
+const pcGet=id=>{const s=PC[id];return s.price==null&&!Number.isNaN(s.net)?{price:null}:{price:s.price,net:s.net??null,vat:s.vat,by:s.by}};
+function pcBad(id,l){const s=PC[id];if(Number.isNaN(s.price)||Number.isNaN(s.net))return bad(`${l} turi būti skaičius.`,Number.isNaN(num($(id+'n').value))?id+'n':id);if(s.by==='net'&&s.net!=null&&s.vat==null)return bad(`${l}: pasirinkite PVM tarifą.`,id+'v');return null}
+function itemForm(id,pid,n,dr){
+  const it=items.find(i=>i.id===id),v=dr||it||{planId:pid||'',offers:[],status:'Planuojama',kits:1};
+  n=Math.max(3,n||0,(v.offers||[]).length);let auto=!it&&!dr;
+  const off=k=>{const o=v.offers?.[k]||{};return `<fieldset id="fs${k}"><legend>Tiekėjas ${k+1}<span id="ob${k}"></span></legend>${fld('ov'+k,'Pavadinimas',o.vendor,'w2')}${pc('op'+k,o,'Vnt. kaina')}${fld('ou'+k,'Nuoroda',o.url,'w2','inputmode="url" placeholder="https://"')}<div class="sm mut" id="ot${k}" style="grid-column:1/-1"></div></fieldset>`};
   show('item',{id,pid,n},it?'Prekė ar paslauga':'Nauja prekė ar paslauga',`<div class="fg"><label>Plano eilutė<select class="f" id="ip">${planOpts()}</select></label>
-  ${fld('in','Pavadinimas',v.name)}${fld('iqy','Kiekis',inp(v.qty),'s2',D)}${fld('ik','Komplektų skaičius',inp(v.kits||1),'s2',D)}${fld('ipr','Planuojama vnt. kaina, €',inp(v.price),'s2',D)}
+  ${fld('in','Pavadinimas',v.name)}${fld('iqy','Kiekis',inp(v.qty),'s3',D)}${fld('ik','Komplektų skaičius',inp(v.kits||1),'s3',D)}${pc('ipr',v,'Planuojama kaina')}
   <div class="sum" id="isum"></div>${Array.from({length:n},(_,k)=>off(k)).join('')}
   <div style="grid-column:span 6"><button type="button" class="b" id="more">Pridėti dar vieną tiekėją</button></div>
   ${sel('ist','Statusas',STAT,v.status,'s3')}<label>Pastabos<textarea class="f" id="ino" rows="2">${esc(v.note)}</textarea></label></div>`,save,
   {path:it&&'items/'+id,del:it&&canW?()=>{close();act([['del','items/'+id]],'Prekė ištrinta',[['set','items/'+id,bare(it)]])}:null});
   $('ip').value=v.planId;
-  const read=()=>({planId:$('ip').value,name:$('in').value.trim(),qty:num($('iqy').value),kits:num($('ik').value)??1,price:num($('ipr').value),status:$('ist').value,note:$('ino').value.trim(),offers:Array.from({length:n},(_,k)=>({vendor:$('ov'+k).value.trim(),price:num($('op'+k).value),url:$('ou'+k).value.trim()}))});
+  const read=()=>({planId:$('ip').value,name:$('in').value.trim(),qty:num($('iqy').value),kits:num($('ik').value)??1,...pcGet('ipr'),status:$('ist').value,note:$('ino').value.trim(),offers:Array.from({length:n},(_,k)=>({vendor:$('ov'+k).value.trim(),...pcGet('op'+k),url:$('ou'+k).value.trim()}))});
   const calc=()=>{const x=read(),b=best(x),c=cnt(x);
-    x.offers.forEach((o,k)=>{const w=b&&b.n===k;$('fs'+k).className=w?'win':'';$('ob'+k).textContent=w?' – geriausias pasiūlymas':'';$('ot'+k).textContent=o.price>0&&c?`Iš viso už ${fq.format(c)} vnt.: ${eu2(o.price*c)}`:''});
-    const p=plan.find(p=>p.id===x.planId),u=unit(x);let h=u>0&&c?`<strong class="num">${fq.format(c)} × ${eu2(u)} = ${eu2(u*c)}</strong>`:'Įrašykite kiekį ir kainą.';
+    x.offers.forEach((o,k)=>{const w=b&&b.n===k;$('fs'+k).className=w?'win':'';$('ob'+k).textContent=w?' – geriausias pasiūlymas':'';$('ot'+k).textContent=o.price>0&&c?`Iš viso už ${fq.format(c)} vnt.: ${eu2(o.price*c)} su PVM${o.net!=null?`, ${eu2(o.net*c)} be PVM`:''}`:''});
+    const p=plan.find(p=>p.id===x.planId),u=unit(x);let h=u>0&&c?`<strong class="num">${fq.format(c)} × ${eu2(u)} = ${eu2(u*c)} su PVM</strong>${unitN(x)!=null?`<div class="sm num">${eu2(unitN(x)*c)} be PVM</div>`:''}`:'Įrašykite kiekį ir kainą.';
     if(p){const l=L(p),o=l.det-(it&&it.planId===p.id?tot(it):0),left=l.pl-o-(tot(x)||0);h+=`<div class="sm ${left<-.005?'bad':'mut'}">${left<-.005?`Viršys plano eilutę ${eu2(-left)}`:`Plano eilutėje dar liks ${eu2(left)}`} iš ${eu2(l.pl)}</div>`}
-    if(b&&b.price!==x.price&&canW)h+=`<button type="button" class="lk sm" id="useb">Planuoti pagal geriausią kainą (${eu2(b.price)})</button>`;
-    $('isum').innerHTML=h;if($('useb'))$('useb').onclick=()=>{$('ipr').value=inp(b.price);calc()}};
+    if(b&&b.price!==x.price&&canW)h+=`<button type="button" class="lk sm" id="useb">Planuoti pagal geriausią kainą (${eu2(b.price)} su PVM)</button>`;
+    $('isum').innerHTML=h;if($('useb'))$('useb').onclick=()=>{pcSet('ipr',b);calc()}};
   /* nauja prekė: pirmai eilutės prekei siūlomos plano reikšmės, kitoms – tas pats komplektų skaičius */
   const pre=()=>{if(!auto)return;const p=plan.find(p=>p.id===$('ip').value);if(!p)return;const o=of(p.id).sort(byO);
-    if(o.length){$('iqy').value='1';$('ik').value=inp(o.at(-1).kits||1);$('ipr').value=''}else{$('iqy').value=inp(p.qty);$('ik').value='1';$('ipr').value=inp(p.price)}};
-  $('frm').oninput=e=>{if(['iqy','ik','ipr'].includes(e.target.id))auto=false;if(e.target.id==='ip')pre();calc()};
-  $('more').onclick=()=>{const s=grab();itemForm(id,pid,n+1);fill(s);$('ov'+n).focus()};
-  pre();calc();
+    if(o.length){$('iqy').value='1';$('ik').value=inp(o.at(-1).kits||1);pcSet('ipr',null)}else{$('iqy').value=inp(p.qty);$('ik').value='1';pcSet('ipr',p)}};
+  $('frm').oninput=e=>{pcIn(e.target);if(['iqy','ik','ipr','iprn','iprv'].includes(e.target.id))auto=false;if(e.target.id==='ip')pre();calc()};
+  $('more').onclick=()=>{const x=read(),v0=cur.ver;itemForm(id,pid,n+1,{...x,qty:Number.isNaN(x.qty)?null:x.qty});cur.ver=v0;$('ov'+n).focus()};
+  for(let k=0;k<n;k++)pcT('op'+k);pcT('ipr');pre();calc();
   async function save(){const x=read();
     if(!x.planId)return bad('Pasirinkite plano eilutę.','ip');if(!x.name)return bad('Įrašykite pavadinimą.','in');
-    for(const[k,i,l]of[['qty','iqy','Kiekis'],['kits','ik','Komplektų skaičius'],['price','ipr','Kaina']])if(Number.isNaN(x[k]))return bad(l+' turi būti skaičius.',i);
-    for(let k=0;k<n;k++){if(Number.isNaN(x.offers[k].price))return bad(`Tiekėjo ${k+1} kaina turi būti skaičius.`,'op'+k);if(x.offers[k].url&&!url(x.offers[k].url))return bad(`Tiekėjo ${k+1} nuoroda turi prasidėti https://`,'ou'+k)}
+    for(const[k,i,l]of[['qty','iqy','Kiekis'],['kits','ik','Komplektų skaičius']])if(Number.isNaN(x[k]))return bad(l+' turi būti skaičius.',i);
+    if(pcBad('ipr','Planuojama kaina')===false)return false;
+    for(let k=0;k<n;k++){if(pcBad('op'+k,`Tiekėjo ${k+1} kaina`)===false)return false;if(x.offers[k].url&&!url(x.offers[k].url))return bad(`Tiekėjo ${k+1} nuoroda turi prasidėti https://`,'ou'+k)}
     x.offers=x.offers.filter(o=>o.vendor||o.url||o.price!=null);x.order=it?.order??Math.max(0,...items.map(i=>i.order||0))+1;
     if(it){if(!await guard('items/'+id,cur.ver,v=>db.doc('items/'+id).set(x,{ver:v}),()=>itemForm(id)))return false}else await db.collection('items').doc().set(x);open.add(x.planId);toast(it?'Išsaugota':'Prekė pridėta')}
 }
@@ -159,12 +180,12 @@ const nextId=y=>{const m=Math.max(0,...plan.filter(p=>p.id.startsWith(y+'-')).ma
 /* numerį skiria duomenų bazė: jei jį ką tik užėmė kitas žmogus, imamas kitas */
 async function newLine(y,x){for(let n=0;n<8;n++){const id=nextId(y);try{await db.doc('plan/'+id).create({...x,year:y,done:false,order:Math.max(0,...plan.filter(p=>p.year===y).map(p=>p.order||0))+1});return id}catch(e){if(e.code!=='exists')throw e;await db.load()}}throw Object.assign(Error(),{code:'unavailable'})}
 function lineForm(id){const p=plan.find(p=>p.id===id),v=p||{year:year==='all'?2027:+year,group:'Mokymai',qty:1};
-  show('line',{id},p?`Plano eilutė ${id}`:'Nauja plano eilutė',`<div class="fg">${p?'':sel('ly','Metai',years(),v.year,'s3')}${sel('lg','Grupė',[...new Set([...GROUPS,...plan.map(p=>p.group)])],v.group,p?'':'s3')}<label>Pavadinimas<textarea class="f" id="ln" rows="2">${esc(v.name)}</textarea></label>${fld('lq','Kiekis',inp(v.qty),'s3',D)}${fld('lp','Vnt. kaina, €',inp(v.price),'s3',D)}<div class="sum" id="lsum"></div><label>Pastabos<textarea class="f" id="lno" rows="2">${esc(v.note)}</textarea></label></div>`,async()=>{
-    const x={group:$('lg').value,name:$('ln').value.trim(),qty:num($('lq').value),price:num($('lp').value),note:$('lno').value.trim()};
-    if(!x.name)return bad('Įrašykite pavadinimą.','ln');if(!(x.qty>=0)||x.qty==null)return bad('Kiekis turi būti skaičius.','lq');if(!(x.price>=0)||x.price==null)return bad('Kaina turi būti skaičius.','lp');
+  show('line',{id},p?`Plano eilutė ${id}`:'Nauja plano eilutė',`<div class="fg">${p?'':sel('ly','Metai',years(),v.year,'s3')}${sel('lg','Grupė',[...new Set([...GROUPS,...plan.map(p=>p.group)])],v.group,p?'':'s3')}<label>Pavadinimas<textarea class="f" id="ln" rows="2">${esc(v.name)}</textarea></label>${fld('lq','Kiekis',inp(v.qty),'s3',D)}${pc('lp',v,'Vnt. kaina')}<div class="sum" id="lsum"></div><label>Pastabos<textarea class="f" id="lno" rows="2">${esc(v.note)}</textarea></label></div>`,async()=>{
+    const x={group:$('lg').value,name:$('ln').value.trim(),qty:num($('lq').value),...pcGet('lp'),note:$('lno').value.trim()};
+    if(!x.name)return bad('Įrašykite pavadinimą.','ln');if(!(x.qty>=0)||x.qty==null)return bad('Kiekis turi būti skaičius.','lq');if(pcBad('lp','Kaina')===false)return false;if(x.price==null)return bad('Įrašykite kainą.','lp');
     if(p){if(!await guard('plan/'+id,cur.ver,v=>db.doc('plan/'+id).update(x,{ver:v}),()=>lineForm(id)))return false}else open.add(await newLine(+$('ly').value,x));toast(p?'Išsaugota':'Plano eilutė pridėta')},
   {path:p&&'plan/'+id,del:p&&canW?()=>{const its=of(id);ask(`Ištrinti eilutę ${id}?`,its.length?`Kartu bus ištrinta: ${lt(its.length,'prekė','prekės','prekių')}.`:'Eilutė neturi prekių.','Ištrinti',()=>act([...its.map(i=>['del','items/'+i.id]),['del','plan/'+id]],'Eilutė ištrinta',[['set','plan/'+id,bare(p)],...its.map(i=>['set','items/'+i.id,bare(i)])]))}:null});
-  const c=()=>{const a=num($('lq').value),b=num($('lp').value);$('lsum').innerHTML=a>=0&&b>=0?`<strong class="num">Iš viso ${eu2(a*b)}</strong>`:'Įrašykite kiekį ir kainą.'};$('frm').oninput=c;c()}
+  pcT('lp');const c=e=>{if(e)pcIn(e.target);const a=num($('lq').value),b=PC.lp.price,m=PC.lp.net;$('lsum').innerHTML=a>=0&&b>=0&&a!=null&&b!=null?`<strong class="num">Iš viso ${eu2(a*b)} su PVM</strong>${m!=null?`<div class="sm num">${eu2(a*m)} be PVM</div>`:''}`:'Įrašykite kiekį ir kainą.'};$('frm').oninput=c;c()}
 function ask(t,b,ok,fn){show('ask',null,t,`<p>${esc(b)}</p>`,()=>{fn()},{ok});$('frm').oninput=null}
 function yearForm(y){const v=yrs[y]||{};show('year',y,`${y} m. skirta suma`,`<div class="fg">${fld('ya','Skirta suma, €',inp(v.alloc),'',D)}<label>Pastabos, pavyzdžiui, sumos šaltinis<textarea class="f" id="yn" rows="2">${esc(v.note)}</textarea></label></div>`,async()=>{const a=num($('ya').value);if(Number.isNaN(a))return bad('Suma turi būti skaičius.','ya');const x={alloc:a,note:$('yn').value.trim()};if(!await guard('years/'+y,cur.ver,v=>db.doc('years/'+y).set(x,{ver:v}),()=>yearForm(y)))return false;toast('Išsaugota')},{path:'years/'+y});$('frm').oninput=null}
 function copyForm(id){const p=plan.find(p=>p.id===id),n=of(id).length;
@@ -178,16 +199,14 @@ function copyForm(id){const p=plan.find(p=>p.id===id),n=of(id).length;
   const c=e=>{if(e&&e.target.id!=='cy')return;const y=+$('cy').value,ps=plan.filter(q=>q.year===y).sort(byO),m=n&&ps.find(q=>q.name===p.name);
     $('ct').innerHTML=`<option value="">Nauja plano eilutė (${eur(p.qty*p.price)})</option>`+(n?ps.map(q=>`<option value="${esc(q.id)}" ${q===m?'selected':''}>Esama ${esc(q.id)} ${esc(q.name.slice(0,80))}</option>`).join(''):'')};
   $('frm').oninput=c;c()}
-const grab=()=>Object.fromEntries([...$('frm').querySelectorAll('input,select,textarea')].map(e=>[e.id,e.type==='checkbox'?e.checked:e.value]));
-const fill=s=>{for(const k in s){const e=$(k);if(e)e.type==='checkbox'?e.checked=s[k]:e.value=s[k]}$('frm').oninput?.({target:{id:''}})};
 
 /* ---------- eksportas ---------- */
 const stamp=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 async function save(name,data){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data]));a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),20000);toast('Failas paruoštas')}
 function csv(kind){const c=v=>{v=v==null?'':typeof v==='number'?String(Math.round(v*1e6)/1e6).replace('.',','):String(v);if(/^[=+@-]/.test(v)&&!/^-?[\d,]+$/.test(v))v="'"+v;return /[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};let r;
   const ps=plan.filter(p=>inY(p.year)).sort((a,b)=>a.year-b.year||byO(a,b));
-  if(kind==='plan')r=[['ID','Metai','Grupė','Pavadinimas','Kiekis','Vnt. kaina','Suplanuota','Detalizuota','Skirtumas','Būsena','Pastabos'],...ps.map(p=>{const l=L(p);return[p.id,p.year,p.group,p.name,p.qty,p.price,l.pl,l.det,l.pl-l.det,ST[l.st],p.note]})];
-  else{const n=Math.max(3,...items.map(i=>i.offers?.length||0));r=[['Plano ID','Metai','Plano eilutė','Prekė','Kiekis','Komplektai','Vnt. kaina','Suma',...Array.from({length:n},(_,k)=>[`Tiekėjas ${k+1}`,`T${k+1} vnt. kaina`,`T${k+1} suma`,`T${k+1} nuoroda`]).flat(),'Geriausias','Statusas','Pastabos'],...ps.flatMap(p=>of(p.id).sort(byO).map(i=>[p.id,p.year,p.name,i.name,i.qty,i.kits||1,unit(i),unit(i)==null?null:tot(i),...Array.from({length:n},(_,k)=>{const o=i.offers?.[k]||{};return[o.vendor,o.price,o.price>0?o.price*cnt(i):null,o.url]}).flat(),best(i)?.vendor,i.status,i.note]))]}
+  if(kind==='plan')r=[['ID','Metai','Grupė','Pavadinimas','Kiekis','Vnt. kaina be PVM','Vnt. kaina su PVM','Suplanuota su PVM','Detalizuota su PVM','Skirtumas','Būsena','Pastabos'],...ps.map(p=>{const l=L(p);return[p.id,p.year,p.group,p.name,p.qty,p.net,p.price,l.pl,l.det,l.pl-l.det,ST[l.st],p.note]})];
+  else{const n=Math.max(3,...items.map(i=>i.offers?.length||0));r=[['Plano ID','Metai','Plano eilutė','Prekė','Kiekis','Komplektai','Vnt. kaina be PVM','Vnt. kaina su PVM','Suma be PVM','Suma su PVM',...Array.from({length:n},(_,k)=>[`Tiekėjas ${k+1}`,`T${k+1} vnt. kaina be PVM`,`T${k+1} vnt. kaina su PVM`,`T${k+1} suma su PVM`,`T${k+1} nuoroda`]).flat(),'Geriausias','Statusas','Pastabos'],...ps.flatMap(p=>of(p.id).sort(byO).map(i=>[p.id,p.year,p.name,i.name,i.qty,i.kits||1,unitN(i),unit(i),unitN(i)==null?null:unitN(i)*cnt(i),unit(i)==null?null:tot(i),...Array.from({length:n},(_,k)=>{const o=i.offers?.[k]||{};return[o.vendor,o.net,o.price,o.price>0?o.price*cnt(i):null,o.url]}).flat(),best(i)?.vendor,i.status,i.note]))]}
   save(`EMT_${kind==='plan'?'planas':'prekes'}_${year==='all'?'2027-2030':year}_${stamp()}.csv`,'\ufeff'+r.map(x=>x.map(c).join(';')).join('\r\n'))}
 const lib=()=>window.ExcelJS?Promise.resolve():new Promise((r,j)=>{const s=document.createElement('script');s.src='lib/exceljs.min.js';s.onload=r;s.onerror=()=>{s.remove();j(Error('lib'))};document.head.append(s)});
 const col=n=>{let s='';while(n){s=String.fromCharCode(65+(n-1)%26)+s;n=Math.floor((n-1)/26)}return s};
@@ -198,40 +217,41 @@ async function xlsx(ys){
   const head=(s,r,h)=>{h.forEach((t,i)=>{const c=s.getCell(r,i+1);c.value=t;c.font={name:'Arial',size:10,bold:true,color:{argb:'FFFFFFFF'}};c.fill=navy;c.alignment={wrapText:true,vertical:'middle'}})};
   const row=(s,r,v,o={})=>v.forEach((x,i)=>{const c=s.getCell(r,i+1);c.value=x===undefined||x===''?null:x;c.font={name:'Arial',size:10,bold:!!o.b,...(x&&x.hyperlink?{color:{argb:'FF0563C1'},underline:true}:{})};c.border={bottom:ln};c.alignment={wrapText:(o.wrap||[]).includes(i+1),vertical:'top',indent:o.ind&&i===1?2:0};if((o.e||[]).includes(i+1))c.numFmt=E;if(o.fill)c.fill=o.fill});
   const ps=plan.filter(p=>ys.includes(p.year)).sort((a,b)=>a.year-b.year||byO(a,b)),its=ps.flatMap(p=>of(p.id).sort(byO).map(i=>({p,i})));
-  const S=sheet('Suvestinė',[36,...ys.map(()=>17),18],'EMT projekto biudžetas – suvestinė',`Suformuota ${stamp()}. Sumos skaičiuojamos iš lapų „Planas“ ir „Detalizacija“.`,4);
-  const P=sheet('Planas',[10,8,24,60,9,14,16,16,16,20,40],'Plano eilutės','Skirtumas = suplanuota – detalizuota');
-  const lp=3+Math.max(1,ps.length),li=3+Math.max(1,its.length);
-  head(P,3,['ID','Metai','Grupė','Pavadinimas','Kiekis','Vnt. kaina','Suplanuota','Detalizuota','Skirtumas','Būsena','Pastabos']);
-  ps.forEach((p,k)=>{const r=4+k,l=L(p);row(P,r,[p.id,p.year,p.group,p.name,p.qty,p.price,F(`E${r}*F${r}`,l.pl),F(`SUMIFS(Detalizacija!$I$4:$I$${li},Detalizacija!$A$4:$A$${li},A${r})`,l.det),F(`G${r}-H${r}`,l.pl-l.det),ST[l.st],p.note],{e:[6,7,8,9],wrap:[3,4,11]})});
-  P.autoFilter={from:'A3',to:`K${lp}`};
-  const n=Math.max(3,...its.map(x=>x.i.offers?.length||0)),b0=10+n*4;
-  const T=sheet('Detalizacija',[10,8,38,40,9,12,10,13,15,...Array.from({length:n},()=>[28,13,14,12]).flat(),30,14,20,40],'Prekės, paslaugos ir tiekėjų pasiūlymai','Suma = kiekis × komplektų skaičius × vieneto kaina. Geriausias pasiūlymas – mažiausia vieneto kaina.');
-  head(T,3,['Plano ID','Metai','Plano eilutė','Prekė ar paslauga','Kiekis','Komplektų sk.','Kiekis iš viso','Vnt. kaina','Suma',...Array.from({length:n},(_,k)=>[`Tiekėjas ${k+1}`,`T${k+1} vnt. kaina`,`T${k+1} suma`,`T${k+1} nuoroda`]).flat(),'Geriausias pasiūlymas','Geriausia vnt. kaina','Statusas','Pastabos']);
-  its.forEach(({p,i},k)=>{const r=4+k,u=unit(i),b=best(i),pc=Array.from({length:n},(_,j)=>col(11+j*4)+r);
-    row(T,r,[p.id,p.year,p.name,i.name,i.qty,i.kits||1,F(`E${r}*F${r}`,cnt(i)),u,F(`G${r}*H${r}`,tot(i)),...Array.from({length:n},(_,j)=>{const o=i.offers?.[j]||{};return[o.vendor,o.price,o.price>0?F(`$G${r}*${pc[j]}`,o.price*cnt(i)):null,url(o.url)?{text:'Atidaryti',hyperlink:o.url}:null]}).flat(),b?(b.vendor||`Tiekėjas ${b.n+1}`):null,b?F(`MIN(${pc.join(',')})`,b.price):null,i.status,i.note],{e:[8,9,...Array.from({length:n},(_,j)=>[11+j*4,12+j*4]).flat(),b0+1],wrap:[3,4,b0,b0+3,...Array.from({length:n},(_,j)=>10+j*4)]});
-    if(b)for(let c=0;c<3;c++)T.getCell(r,10+b.n*4+c).fill=tint});
-  T.autoFilter={from:'A3',to:`${col(b0+3)}${li}`};
+  const S=sheet('Suvestinė',[36,...ys.map(()=>17),18],'EMT projekto biudžetas – suvestinė',`Suformuota ${stamp()}. Visos sumos su PVM, skaičiuojamos iš lapų „Planas“ ir „Detalizacija“.`,4);
+  const lp=3+Math.max(1,ps.length),li=3+Math.max(1,its.length),n2=o=>o.price==null?null:o.net??null;
+  const P=sheet('Planas',[10,8,24,60,9,14,14,8,16,16,16,20,40],'Plano eilutės','Suplanuota, detalizuota ir skirtumas – su PVM. PVM stulpelis tuščias, kai tarifas nenurodytas.');
+  head(P,3,['ID','Metai','Grupė','Pavadinimas','Kiekis','Vnt. kaina be PVM','Vnt. kaina su PVM','PVM, %','Suplanuota','Detalizuota','Skirtumas','Būsena','Pastabos']);
+  ps.forEach((p,k)=>{const r=4+k,l=L(p);row(P,r,[p.id,p.year,p.group,p.name,p.qty,n2(p),p.price,p.vat,F(`E${r}*G${r}`,l.pl),F(`SUMIFS(Detalizacija!$L$4:$L$${li},Detalizacija!$A$4:$A$${li},A${r})`,l.det),F(`I${r}-J${r}`,l.pl-l.det),ST[l.st],p.note],{e:[6,7,9,10,11],wrap:[3,4,13]})});
+  P.autoFilter={from:'A3',to:`M${lp}`};
+  const n=Math.max(3,...its.map(x=>x.i.offers?.length||0)),W6=6,o0=13,b0=o0+n*W6;
+  const T=sheet('Detalizacija',[10,8,38,40,9,12,10,14,14,8,15,15,...Array.from({length:n},()=>[28,13,13,8,14,12]).flat(),30,14,20,40,14],'Prekės, paslaugos ir tiekėjų pasiūlymai','Suma = kiekis × komplektų skaičius × vieneto kaina. Geriausias pasiūlymas – mažiausia vieneto kaina su PVM. Įrašo ID nekeiskite: pagal jį failas atpažįstamas importuojant.');
+  head(T,3,['Plano ID','Metai','Plano eilutė','Prekė ar paslauga','Kiekis','Komplektų sk.','Kiekis iš viso','Vnt. kaina be PVM','Vnt. kaina su PVM','PVM, %','Suma be PVM','Suma su PVM',...Array.from({length:n},(_,k)=>[`Tiekėjas ${k+1}`,`T${k+1} vnt. kaina be PVM`,`T${k+1} vnt. kaina su PVM`,`T${k+1} PVM, %`,`T${k+1} suma su PVM`,`T${k+1} nuoroda`]).flat(),'Geriausias pasiūlymas','Geriausia kaina su PVM','Statusas','Pastabos','Įrašo ID']);
+  its.forEach(({p,i},k)=>{const r=4+k,b=best(i),g=i.price!=null,pc=Array.from({length:n},(_,j)=>col(o0+2+j*W6)+r),un=unitN(i);
+    /* jei planuojamos kainos nėra, suma skaičiuojama iš geriausio pasiūlymo, o kainos langelis lieka tuščias */
+    row(T,r,[p.id,p.year,p.name,i.name,i.qty,i.kits||1,F(`E${r}*F${r}`,cnt(i)),n2(i),i.price,g?i.vat:null,un==null?null:g?F(`G${r}*H${r}`,un*cnt(i)):r6(un*cnt(i)),g?F(`G${r}*I${r}`,tot(i)):b?F(`G${r}*MIN(${pc.join(',')})`,tot(i)):0,...Array.from({length:n},(_,j)=>{const o=i.offers?.[j]||{};return[o.vendor,n2(o),o.price,o.price==null?null:o.vat,o.price>0?F(`$G${r}*${pc[j]}`,o.price*cnt(i)):null,url(o.url)?{text:'Atidaryti',hyperlink:o.url}:null]}).flat(),b?(b.vendor||`Tiekėjas ${b.n+1}`):null,b?F(`MIN(${pc.join(',')})`,b.price):null,i.status,i.note,i.id],{e:[8,9,11,12,...Array.from({length:n},(_,j)=>[o0+1+j*W6,o0+2+j*W6,o0+4+j*W6]).flat(),b0+1],wrap:[3,4,b0,b0+3,...Array.from({length:n},(_,j)=>o0+j*W6)]});
+    if(b)for(let c=0;c<5;c++)T.getCell(r,o0+b.n*W6+c).fill=tint});
+  T.autoFilter={from:'A3',to:`${col(b0+4)}${li}`};
   head(S,4,['Grupė',...ys.map(String),'Iš viso']);let r=5;const lc=col(ys.length+1),tc=ys.length+2,al=ys.map((_,k)=>k+2).concat(tc);
   const gs=[...new Set([...GROUPS,...ps.map(p=>p.group)])].filter(g=>ps.some(p=>p.group===g));
   const gv=(g,y)=>ps.filter(p=>(!g||p.group===g)&&p.year===y).reduce((s,p)=>s+L(p).pl,0),sm=f=>ys.reduce((s,y)=>s+f(y),0);
-  for(const g of gs){row(S,r,[g,...ys.map(y=>F(`SUMIFS(Planas!$G$4:$G$${lp},Planas!$B$4:$B$${lp},${y},Planas!$C$4:$C$${lp},$A${r})`,gv(g,y))),F(`SUM(B${r}:${lc}${r})`,sm(y=>gv(g,y)))],{e:al,wrap:[1]});r++}
+  for(const g of gs){row(S,r,[g,...ys.map(y=>F(`SUMIFS(Planas!$I$4:$I$${lp},Planas!$B$4:$B$${lp},${y},Planas!$C$4:$C$${lp},$A${r})`,gv(g,y))),F(`SUM(B${r}:${lc}${r})`,sm(y=>gv(g,y)))],{e:al,wrap:[1]});r++}
   const rs=r;row(S,r,['Suplanuota iš viso',...al.map((c,k)=>F(`SUM(${col(c)}5:${col(c)}${r-1})`,k<ys.length?gv('',ys[k]):sm(y=>gv('',y))))],{e:al,b:1,fill:tint});r++;
   const dv=y=>ps.filter(p=>p.year===y).reduce((s,p)=>s+L(p).det,0);
-  row(S,r,['Detalizuota',...ys.map(y=>F(`SUMIFS(Planas!$H$4:$H$${lp},Planas!$B$4:$B$${lp},${y})`,dv(y))),F(`SUM(B${r}:${lc}${r})`,sm(dv))],{e:al});r++;
+  row(S,r,['Detalizuota',...ys.map(y=>F(`SUMIFS(Planas!$J$4:$J$${lp},Planas!$B$4:$B$${lp},${y})`,dv(y))),F(`SUM(B${r}:${lc}${r})`,sm(dv))],{e:al});r++;
   const full=ys.every(y=>yrs[y]?.alloc!=null),ra=r;
   row(S,r,['Skirta suma',...ys.map(y=>yrs[y]?.alloc??'neįvesta'),full?F(`SUM(B${r}:${lc}${r})`,sm(y=>yrs[y].alloc)):'–'],{e:al});r++;
   row(S,r,['Numatomos išlaidos',...ys.map(y=>Math.round(Y(y).fc*100)/100),F(`SUM(B${r}:${lc}${r})`,sm(y=>Y(y).fc))],{e:al});r++;
   row(S,r,['Rezervas',...ys.map((y,k)=>yrs[y]?.alloc!=null?F(`${col(k+2)}${ra}-${col(k+2)}${r-1}`,Y(y).res):'–'),full?F(`${col(tc)}${ra}-${col(tc)}${r-1}`,sm(y=>Y(y).res)):'–'],{e:al,b:1,fill:tint});
   for(let q=5;q<=r;q++)for(const c of al)S.getCell(q,c).alignment={horizontal:'right'};
   S.getCell(r+2,1).value='Numatomos išlaidos: baigtoms eilutėms imama detalizuota suma, kitoms – didesnė iš suplanuotos ir detalizuotos sumos.';S.getCell(r+2,1).font={name:'Arial',size:9,italic:true};
-  for(const y of ys){const s=sheet(String(y),[10,64,10,14,16,34,20,36],`${y} m. planas su detalizacija`,'Paryškintos plano eilutės, po jomis – jų prekės ir paslaugos');s.properties.outlineProperties={summaryBelow:false};head(s,3,['ID','Pavadinimas','Kiekis','Vnt. kaina','Suma','Geriausias pasiūlymas','Būsena / statusas','Pastabos']);let q=4;const lr=[],dr=[];
-    for(const p of ps.filter(p=>p.year===y)){const l=L(p);lr.push('E'+q);row(s,q,[p.id,p.name,p.qty,p.price,F(`C${q}*D${q}`,l.pl),null,ST[l.st],p.note],{e:[4,5],wrap:[2,8],b:1,fill:tint});q++;
-      for(const i of l.its.sort(byO)){const b=best(i);dr.push('E'+q);row(s,q,[null,i.name,cnt(i),unit(i),F(`C${q}*D${q}`,tot(i)),b?`${b.vendor||'Tiekėjas '+(b.n+1)}, ${eu2(b.price)}`:null,i.status,i.note],{e:[4,5],wrap:[2,6,8],ind:1});s.getRow(q).outlineLevel=1;q++}}
-    q++;const t=Y(y),sf=a=>a.length?a.join('+'):'0';row(s,q,[null,'Suplanuota iš viso',null,null,F(sf(lr),t.pl)],{e:[5],b:1});q++;row(s,q,[null,'Detalizuota iš viso',null,null,F(sf(dr),t.det)],{e:[5],b:1})}
+  for(const y of ys){const s=sheet(String(y),[10,60,10,14,14,15,16,34,20,36],`${y} m. planas su detalizacija`,'Paryškintos plano eilutės, po jomis – jų prekės ir paslaugos. Suma be PVM rodoma, kai nurodytas PVM tarifas.');s.properties.outlineProperties={summaryBelow:false};head(s,3,['ID','Pavadinimas','Kiekis','Vnt. kaina be PVM','Vnt. kaina su PVM','Suma be PVM','Suma su PVM','Geriausias pasiūlymas','Būsena / statusas','Pastabos']);let q=4;const lr=[],dr=[];
+    for(const p of ps.filter(p=>p.year===y)){const l=L(p),m=n2(p);lr.push('G'+q);row(s,q,[p.id,p.name,p.qty,m,p.price,m==null?null:F(`C${q}*D${q}`,m*p.qty),F(`C${q}*E${q}`,l.pl),null,ST[l.st],p.note],{e:[4,5,6,7],wrap:[2,10],b:1,fill:tint});q++;
+      for(const i of l.its.sort(byO)){const b=best(i),un=unitN(i);dr.push('G'+q);row(s,q,[null,i.name,cnt(i),un,unit(i),un==null?null:F(`C${q}*D${q}`,un*cnt(i)),F(`C${q}*E${q}`,tot(i)),b?`${b.vendor||'Tiekėjas '+(b.n+1)}, ${eu2(b.price)} su PVM`:null,i.status,i.note],{e:[4,5,6,7],wrap:[2,8,10],ind:1});s.getRow(q).outlineLevel=1;q++}}
+    q++;const t=Y(y),sf=a=>a.length?a.join('+'):'0';row(s,q,[null,'Suplanuota iš viso su PVM',null,null,null,null,F(sf(lr),t.pl)],{e:[7],b:1});q++;row(s,q,[null,'Detalizuota iš viso su PVM',null,null,null,null,F(sf(dr),t.det)],{e:[7],b:1})}
   return W.xlsx.writeBuffer()}
 async function doX(k){$('expm').hidden=true;$('exp').setAttribute('aria-expanded','false');if(!(ready.plan&&ready.items&&ready.years))return toast('Duomenys dar kraunami.');
   if(k==='citems')return csv('items');if(k==='cplan')return csv('plan');
-  if(k==='json')return save(`EMT_kopija_${stamp()}.json`,JSON.stringify({emt:1,at:new Date().toISOString(),records:db.dump()},null,1));if(k==='imp')return $('impf').click();
+  if(k==='json')return save(`EMT_kopija_${stamp()}.json`,JSON.stringify({emt:1,at:new Date().toISOString(),records:db.dump()},null,1));if(k==='imp')return $('impf').click();if(k==='ximp')return $('ximpf').click();
   toast('Ruošiamas Excel failas…');try{await lib();const ys=k==='xall'?years():[+year],b=await xlsx(ys);await save(`EMT_biudzetas_${k==='xall'?'2027-2030':year}_${stamp()}.xlsx`,b)}catch(e){console.error(e);toast('Excel failo sukurti nepavyko. Patikrinkite ryšį ir bandykite dar kartą.')}}
 
 /* ---------- įvykiai ---------- */
@@ -257,8 +277,8 @@ const route=()=>{const h=location.hash.slice(1);tab=['apzvalga','planas','prekes
 addEventListener('hashchange',()=>{if(!on&&api&&!$('auth').hidden&&!me)return drawAuth();route();scrollTo(0,0)});
 
 /* ---------- istorija ir komanda ---------- */
-const FN={name:'pavadinimas',qty:'kiekis',kits:'komplektai',price:'vnt. kaina',status:'statusas',note:'pastabos',group:'grupė',planId:'plano eilutė',alloc:'skirta suma',done:'baigta',offers:'tiekėjai'};
-const val=(k,v)=>v==null||v===''?'tuščia':v===true?'taip':v===false?'ne':k==='offers'?v.map(o=>(o.vendor||'be pavadinimo')+(o.price>0?' '+eu2(o.price):'')).join(', ')||'tuščia':typeof v==='number'?(['price','alloc'].includes(k)?eu2(v):fq.format(v)):String(v);
+const FN={name:'pavadinimas',qty:'kiekis',kits:'komplektai',net:'kaina be PVM',price:'kaina su PVM',vat:'PVM tarifas',status:'statusas',note:'pastabos',group:'grupė',planId:'plano eilutė',alloc:'skirta suma',done:'baigta',offers:'tiekėjai'};
+const val=(k,v)=>v==null||v===''?'tuščia':v===true?'taip':v===false?'ne':k==='offers'?v.map(o=>(o.vendor||'be pavadinimo')+(o.price>0?' '+eu2(o.price)+' su PVM':'')).join(', ')||'tuščia':typeof v==='number'?(['price','net','alloc'].includes(k)?eu2(v):k==='vat'?v+' %':fq.format(v)):String(v);
 const dif=h=>h.action!=='update'?'':Object.keys(FN).filter(k=>JSON.stringify(h.old?.[k]??null)!==JSON.stringify(h.new?.[k]??null)).map(k=>`${FN[k]}: ${val(k,h.old?.[k])} → ${val(k,h.new?.[k])}`).join('; ');
 let hs=[];
 async function drawHist(more){const el=$('istorija');if(!more){hs=[];el.innerHTML='<p class="mut">Kraunama…</p>'}
@@ -289,6 +309,31 @@ function newMember(){show('mem',null,'Nauja paskyra',`<div class="fg">${fld('mn'
   let own=false;$('frm').oninput=e=>{if(e.target.id==='mu')own=true;if(e.target.id==='mn'&&!own)$('mu').value=e.target.value.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'.').replace(/^\.|\.$/g,'')};$('mn').focus()}
 function resetPw(m){ask('Sukurti naują slaptažodį?',`${m.name||m.username} galės prisijungti tik nauju laikinu slaptažodžiu. Senasis nustos galioti.`,'Sukurti',async()=>{const pw=genPw();try{await api.team('reset',{user_id:m.user_id,password:pw});drawTeam();handOver(m.name||m.username,m.username,pw)}catch(e){toast(teamE(e))}})}
 function delMember(m){ask('Ištrinti paskyrą?',`${m.name||m.username} nebegalės prisijungti. Šio žmogaus įrašai ir istorija liks. Paskyros atkurti negalima, bet galima sukurti naują.`,'Ištrinti',async()=>{try{await api.team('delete',{user_id:m.user_id});toast('Paskyra ištrinta')}catch(e){toast(teamE(e))}drawTeam()})}
+/* ---------- Excel importas ---------- */
+const chT=([k,a,b,c])=>k==='offer'?`${a}: ${b==null?'':(typeof b==='number'?eu2(b):b)+' → '}${c==null?'be kainos':typeof c==='number'?eu2(c)+' su PVM':c}`:k==='offers'?`tiekėjų: ${b}`:`${FN[k]||k}: ${a==null||a===''?'':val(k,a)+' → '}${val(k,b)}`;
+$('ximpf').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;if(!/\.xlsx$/i.test(f.name))return toast('Pasirinkite .xlsx failą.');if(f.size>15e6)return toast('Failas per didelis (daugiau nei 15 MB).');
+  toast('Skaitomas Excel failas…');let d,l;
+  try{d=EMTImport.read(EMTImport.open(await f.arrayBuffer()));if(!d)return toast('Faile nėra lapų „Planas“ ar „Detalizacija“. Tinka iš šios aplikacijos atsisiųstas arba ankstesnis plano ir detalizacijos Excel.');l=EMTImport.diff(d,{plan,items,yrs},STAT,GROUPS)}
+  catch(x){console.error(x);return toast('Failo perskaityti nepavyko. Atidarykite jį „Excel“ programoje, išsaugokite kaip .xlsx ir bandykite dar kartą.')}
+  $('toast').hidden=true;impForm(f.name,l,d.skip)};
+function impForm(fn,l,skip){
+  const S=[['new','Nauji įrašai','Jų aplikacijoje nėra.',1],['dup','Galimi dublikatai','Panašu, kad tai jau yra aplikacijoje, todėl nepažymėta.',0],['fill','Papildymai','Užpildo tai, kas aplikacijoje tuščia: kainas, tiekėjus, PVM.',1],['over','Pakeis esamas reikšmes','Nepažymėta, kad netyčia neperrašytumėte naujesnių duomenų. Pažymėkite tik tai, kas teisinga Excel faile.',0]];
+  const sec=S.map(([k,h,p,on])=>{const a=l.map((x,i)=>[x,i]).filter(([x])=>x.sec===k);return a.length?`<section class="is"><h3>${h} (${a.length})</h3><p class="sm mut">${p} <button type="button" class="lk sm" data-all="${k}">${on?'Nužymėti visus':'Pažymėti visus'}</button></p>${a.map(([x,i])=>`<label class="ir"><input type="checkbox" data-i="${i}" data-g="${k}" ${on?'checked':''}><span><strong>${esc(x.title)}</strong><span class="sm mut">${esc(x.ch.filter(c=>x.kind!=='new'||c[2]!=null).map(chT).join('; '))}${x.why?`<br>${esc(x.why)}`:''}</span></span></label>`).join('')}</section>`:''}).join('');
+  const sk=skip.length?`<section class="is"><h3>Praleista (${skip.length})</h3><ul class="sm">${skip.slice(0,30).map(x=>`<li>${esc(x)}</li>`).join('')}${skip.length>30?`<li>ir dar ${skip.length-30}</li>`:''}</ul></section>`:'';
+  if(!l.length){show('imp',null,'Skirtumų nerasta',`<p>Failo „${esc(fn)}“ duomenys sutampa su aplikacija, įrašyti nėra ko.</p>${sk}`,()=>{},{any:1,ok:'Gerai'});$('cancel').hidden=true;$('frm').oninput=null;return}
+  show('imp',null,'Ką įkelti iš Excel?',`<p class="mut">Failas „${esc(fn)}“. Tušti langeliai nieko neištrina, o ko faile nėra, lieka aplikacijoje.</p>${sec}${sk}`,()=>impRun(l.filter((_,i)=>$('frm').querySelector(`[data-i="${i}"]`)?.checked)),{ok:'Įkelti'});
+  const btn=$('frm').querySelector('.ft .p'),c=()=>{const n=$('frm').querySelectorAll('[data-i]:checked').length;btn.textContent=n?`Įkelti pažymėtus (${n})`:'Nieko nepažymėta';btn.disabled=!n};$('frm').oninput=c;c();
+  $('frm').onclick=e=>{const g=e.target.dataset?.all;if(!g)return;const a=[...$('frm').querySelectorAll(`[data-g="${g}"]`)],on=!a.every(x=>x.checked);a.forEach(x=>x.checked=on);e.target.textContent=on?'Nužymėti visus':'Pažymėti visus';c()}}
+async function impRun(l){const er=[],map={};let n=0,o=Math.max(0,...items.map(i=>i.order||0));const rank=x=>x.path.startsWith('plan/')?0:1,k=['new','fill','over'];
+  l=l.slice().sort((a,b)=>rank(a)-rank(b)||k.indexOf(a.kind)-k.indexOf(b.kind));
+  for(const x of l){$('err').hidden=false;$('err').className='mut';$('err').textContent=`Įkeliama: ${++n} iš ${l.length}`;try{
+    const[c,id]=x.path.split('/');
+    if(c==='plan'&&x.kind==='new'){try{await db.doc(x.path).create({...x.data,order:+id.slice(5)});map[id]=id}catch(e){if(e.code!=='exists')throw e;await db.load();map[id]=await newLine(x.data.year,x.data)}}
+    else if(c==='items'&&x.kind==='new'){const p=map[x.data.planId]||x.data.planId;if(!map[x.data.planId]&&!plan.some(q=>q.id===p)){er.push(`${x.title}: neįkelta plano eilutė ${p}`);continue}await db.collection('items').doc().set({...x.data,planId:p,order:++o})}
+    else if(c==='years')await db.doc(x.path).set({...x.data,note:yrs[id]?.note||'Iš Excel'});
+    else await db.doc(x.path).update(x.data)}catch(e){console.error(e);er.push(`${x.title}: ${errT(e)}`)}}
+  const ok=l.length-er.length;
+  setTimeout(()=>{show('imp',null,er.length?'Įkelta ne viskas':'Įkelta',`<p>Įrašyta pakeitimų: ${ok}. Juos matysite skiltyje „Istorija“.</p>${er.length?`<ul class="sm bad">${er.slice(0,30).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}`,()=>{},{any:1,ok:'Gerai'});$('cancel').hidden=true;$('frm').oninput=null})}
 $('impf').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;let a;
   try{a=JSON.parse(await f.text()).records.map(({coll,id,data})=>({coll,id,data}));if(!a.length||a.some(x=>!['plan','items','years'].includes(x.coll)||!/^[\w-]{1,80}$/.test(x.id)||typeof x.data!=='object'))throw 0}catch{return toast('Tai ne šios aplikacijos atsarginė kopija.')}
   const n=a.filter(x=>db.meta(x.coll+'/'+x.id)).length;
@@ -318,8 +363,8 @@ async function boot(){
     db=api.db;canW=['editor','admin'].includes(me.role);$('auth').hidden=true;$('auth').innerHTML='';msg('Kraunami duomenys…');
     await db.load();
     for(const[c,fn]of[['plan',a=>plan=a],['items',a=>items=a],['years',a=>yrs=Object.fromEntries(a.map(y=>[y.id,y]))]])db.collection(c).onSnapshot(s=>{fn(s.docs.map(x=>({id:x.id,...x.data()})));ready[c]=1;later()});
-    for(const i of['tabs','xm','um'])$(i).hidden=false;$('usr').textContent=me.name||me.username;$('tk').hidden=$('impb').hidden=me.role!=='admin';
-    msg(!plan.length&&me.role==='admin'?'Duomenų dar nėra. Spauskite „Eksportuoti“, tada „Įkelti atsarginę kopiją“ ir pasirinkite duomenų failą.':'');
+    for(const i of['tabs','xm','um'])$(i).hidden=false;$('usr').textContent=me.name||me.username;$('tk').hidden=$('impb').hidden=me.role!=='admin';$('ximpb').hidden=!canW;
+    msg(!plan.length&&me.role==='admin'?'Duomenų dar nėra. Spauskite „Failai“ ir pasirinkite „Įkelti Excel“ arba „Įkelti atsarginę kopiją“.':'');
     api.live();route();
   }catch(e){console.error(e);on=false;msg('Nepavyko pasiekti duomenų bazės. Bandoma dar kartą…');clearTimeout(wait);wait=setTimeout(boot,8000)}
 }

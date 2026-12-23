@@ -29,9 +29,17 @@ Roles tikrina duomenų bazė, ne tik puslapis.
 ## Priežiūra
 
 - Nemokamas „Supabase“ projektas po savaitės be naudojimo sustabdomas (duomenys lieka). Paleidžiama „Supabase“ skydelyje: „Resume project“.
-- Nemokamame plane automatinių atsarginių kopijų nėra. Bent kartą per savaitę: „Eksportuoti“ → „Atsarginė kopija (JSON)“.
+- Nemokamame plane automatinių atsarginių kopijų nėra. Bent kartą per savaitę: „Failai“ → „Atsisiųsti atsarginę kopiją (JSON)“.
 - Pamirštas slaptažodis: „Komanda“ → „Naujas slaptažodis“. Turėkite bent du administratorius, kad vienas galėtų padėti kitam.
 
-## Failai
+## Kainos ir PVM
 
-`index.html`, `app.css`, `app.js` – sąsaja; `backend.js` – ryšys su duomenų baze; `setup.sql` – lentelės ir prieigos taisyklės; `supabase/functions/team` – paskyrų kūrimas; `lib/` – supabase-js 2.121.0, ExcelJS 4.4.0, Hanken Grotesk šriftas (licencijos `lib/LICENSES.txt`).
+Įvedama kaina be PVM arba su PVM ir tarifas (21 % arba 0 %), kita kaina apskaičiuojama. Biudžetas, rezervas ir geriausias pasiūlymas skaičiuojami su PVM. Senesnių įrašų kainos laikomos kainomis su PVM, kol tarifas nenurodytas.
+
+## Excel importas
+
+„Failai“ → „Įkelti Excel“. Tinka iš aplikacijos atsisiųstas failas ir ankstesnis plano bei detalizacijos Excel. Prieš įrašant parodoma, kas nauja, kas papildoma ir kas būtų perrašyta.
+
+## Repozitorijos failai
+
+`index.html`, `app.css`, `app.js` – sąsaja; `backend.js` – ryšys su duomenų baze; `import.js` – Excel skaitymas ir palyginimas; `setup.sql` – lentelės ir prieigos taisyklės; `supabase/functions/team` – paskyrų kūrimas; `lib/` – supabase-js 2.121.0, ExcelJS 4.4.0, fflate 0.8.4, Hanken Grotesk šriftas (licencijos `lib/LICENSES.txt`).

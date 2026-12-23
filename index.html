@@ -7,19 +7,20 @@
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
 <title>EMT projekto biudžetas</title>
-<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="app.css?v=4">
 </head>
 <body>
 <header class="top band">
   <div class="bar">
     <h1>EMT projekto biudžetas</h1>
-    <div class="menu" id="xm" hidden><button class="b" id="exp" aria-expanded="false">Eksportuoti</button>
+    <div class="menu" id="xm" hidden><button class="b" id="exp" aria-expanded="false">Failai</button>
       <div id="expm" hidden>
-        <button data-x="xall">Excel – visi metai</button>
-        <button data-x="xyear" id="xyear">Excel – pasirinkti metai</button>
-        <button data-x="citems">CSV – prekės ir pasiūlymai</button>
-        <button data-x="cplan">CSV – plano eilutės</button>
-        <button data-x="json">Atsarginė kopija (JSON)</button>
+        <button data-x="ximp" id="ximpb" hidden>Įkelti Excel</button>
+        <button data-x="xall">Atsisiųsti Excel – visi metai</button>
+        <button data-x="xyear" id="xyear">Atsisiųsti Excel – pasirinkti metai</button>
+        <button data-x="citems">Atsisiųsti CSV – prekės ir pasiūlymai</button>
+        <button data-x="cplan">Atsisiųsti CSV – plano eilutės</button>
+        <button data-x="json">Atsisiųsti atsarginę kopiją (JSON)</button>
         <button data-x="imp" id="impb" hidden>Įkelti atsarginę kopiją</button>
       </div></div>
     <div class="menu" id="um" hidden><button class="b" id="usr" aria-expanded="false"></button>
@@ -44,13 +45,16 @@
   <section id="komanda" hidden></section>
   <section id="auth" class="auth" hidden></section>
 </div></main>
+<input type="file" id="ximpf" accept=".xlsx" hidden>
 <input type="file" id="impf" accept=".json,application/json" hidden>
 <dialog id="dlg"><form id="frm" novalidate></form></dialog>
 <div id="toast" role="status" hidden></div>
 
 <script src="lib/supabase.js"></script>
-<script src="config.js"></script>
-<script src="backend.js"></script>
-<script src="app.js"></script>
+<script src="config.js?v=4"></script>
+<script src="backend.js?v=4"></script>
+<script src="lib/fflate.js"></script>
+<script src="import.js?v=4"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>
