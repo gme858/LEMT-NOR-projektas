@@ -1,3 +1,13 @@
+# EMT biudžeto programos DEMO
+
+**Tai bandomoji versija: https://demo.emtmanager.com.** Čia kuriamos ir bandomos naujos funkcijos. Visi duomenys pramanyti. Tikroji programa ir jos duomenų bazė yra atskirai, DEMO prie jų nesijungia.
+
+- **Nesujunkite šios šakos su tikrosios programos `main` ištisai.** Tarp jų visada skiriasi: `config.js`, `index.html` eilutė su `connect-src` (leidžia jungtis tik prie DEMO bazės), `CNAME` (domenas) ir leidžiamas adresas faile `supabase/functions/team/index.ts`. Perkeliant patvirtintą funkciją, šių vietų nekeisti.
+- **Pradinius pramanytus duomenis** įrašo `demo/pradiniai-duomenys.sql`. Paleidus dar kartą, visi DEMO įrašai ir istorija ištrinami ir įrašomi iš naujo, paskyros lieka.
+- **Juosta „DEMO“** rodoma, kai `config.js` faile yra `demo: true` (`demo.js`).
+
+Toliau – bendras programos aprašas.
+
 # LEMT-NOR-projektas
 
 EMT projekto biudžeto aplikacija.

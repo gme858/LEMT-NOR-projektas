@@ -5,7 +5,7 @@ const db = createClient(Deno.env.get('SUPABASE_URL')!, JSON.parse(Deno.env.get('
   auth: { persistSession: false, autoRefreshToken: false },
 });
 const cors = {
-  'Access-Control-Allow-Origin': 'https://gme858.github.io',
+  'Access-Control-Allow-Origin': 'https://demo.emtmanager.com',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-supabase-api-version',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };

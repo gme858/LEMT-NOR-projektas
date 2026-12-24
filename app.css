@@ -120,3 +120,6 @@ legend{font-size:14px;font-weight:600;padding-inline:6px}.fg fieldset label{grid
 .ro{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 6px;background:var(--bg)}.ro .nm b{font-weight:600;display:block;overflow-wrap:anywhere}
 .hd{display:grid;place-items:center;height:44px;color:var(--mut);cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}.ud{display:flex;gap:6px}.ud .b{width:44px;padding-left:0;padding-right:0}.ud .b:disabled{opacity:.35}
 .dg{background:var(--tint);outline:2px solid var(--fill);outline-offset:-2px;border-radius:4px}.dgg,.dgg *{cursor:grabbing!important;user-select:none;-webkit-user-select:none}
+/* DEMO juosta */
+.demo{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:2px 12px;justify-content:center;align-items:baseline;padding:8px max(3vw,16px);background:#ffc24b;color:#17201c;font-size:15px;text-align:center}
+.demo strong{letter-spacing:.08em}
