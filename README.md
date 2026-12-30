@@ -56,6 +56,14 @@ Mygtukas „Instrukcija“ atidaro `instrukcija.pdf`. Atnaujinus PDF, `index.htm
 
 Prie kiekvieno tiekėjo žymima užklausos būsena (nereikia, reikia susisiekti, laukiama atsakymo, atsakymas gautas), susisiekimo data (neprivaloma) ir pastabos. Prekių sąraše matomos visų prekės tiekėjų užklausos, jas galima keisti neatidarius prekės ir filtruoti. Kopijuojant į kitus metus užklausos pradedamos iš naujo.
 
+## Prisegti failai
+
+Prie kiekvieno tiekėjo galima prisegti iki 10 failų po 20 MB (PDF, Word, Excel, nuotraukos, el. laiškai, ADOC, ASICE). Prisega ir pašalina redaktoriai, atidaro visi prisijungę. Failai laikomi privačioje „Supabase Storage“ saugykloje `pasiulymai`, prekės įraše yra tik vardas ir vieta. Kopijuojant prekę kopija rodo į tą patį failą.
+
+„Pašalinti“ failą tik atsega: pats failas lieka saugykloje, kad būtų galima atkurti prekę iš istorijos. Visam laikui failą ištrinti gali tik „Supabase“ projekto savininkas („Storage“ → `pasiulymai`). **Atsarginėje kopijoje (JSON) ir „Excel“ faile yra tik failų vardai, ne patys failai.**
+
+Veikiančioje duomenų bazėje pirmiausia paleiskite `setup.sql` dalį „Prisegti failai (trečias etapas)“, tada įkelkite puslapį.
+
 ## Excel importas
 
 „Failai“ → „Įkelti Excel“. Tinka iš aplikacijos atsisiųstas failas ir ankstesnis plano bei detalizacijos Excel. Prieš įrašant parodoma, kas nauja, kas papildoma ir kas būtų perrašyta.

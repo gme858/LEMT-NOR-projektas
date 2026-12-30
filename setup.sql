@@ -160,3 +160,18 @@ revoke all on public.invites, public.setup_codes from anon, authenticated;
 grant all on public.invites, public.setup_codes, public.members to service_role;
 revoke execute on function public.on_new_user(), public.password_changed() from public, anon, authenticated;
 grant execute on function public.password_changed() to authenticated;
+
+-- ============ Prisegti failai (trečias etapas) ============
+-- Privati saugykla tiekėjų pasiūlymams. Atidaro visi patvirtinti nariai, prisega redaktoriai.
+-- Keisti ir trinti failų iš programos negalima: nuo prekės failas tik atsegamas, todėl jį galima atkurti iš istorijos.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types) values ('pasiulymai', 'pasiulymai', false, 20971520, array[
+  'application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.ms-excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/vnd.oasis.opendocument.text', 'application/vnd.oasis.opendocument.spreadsheet',
+  'image/jpeg', 'image/png', 'application/vnd.ms-outlook', 'message/rfc822',
+  'application/vnd.lt.archyvai.adoc-2008', 'application/vnd.etsi.asic-e+zip']);
+
+create policy "pasiulymus mato komanda" on storage.objects for select to authenticated
+  using (bucket_id = 'pasiulymai' and (select public.my_role()) in ('viewer','editor','admin'));
+create policy "pasiulymus prisega redaktoriai" on storage.objects for insert to authenticated
+  with check (bucket_id = 'pasiulymai' and (select public.my_role()) in ('editor','admin'));
