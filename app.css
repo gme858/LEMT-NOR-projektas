@@ -120,3 +120,6 @@ legend{font-size:14px;font-weight:600;padding-inline:6px}.fg fieldset label{grid
 .ro{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 6px;background:var(--bg)}.ro .nm b{font-weight:600;display:block;overflow-wrap:anywhere}
 .hd{display:grid;place-items:center;height:44px;color:var(--mut);cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}.ud{display:flex;gap:6px}.ud .b{width:44px;padding-left:0;padding-right:0}.ud .b:disabled{opacity:.35}
 .dg{background:var(--tint);outline:2px solid var(--fill);outline-offset:-2px;border-radius:4px}.dgg,.dgg *{cursor:grabbing!important;user-select:none;-webkit-user-select:none}
+.fil{grid-column:1/-1;display:grid;gap:8px;justify-items:start}.fil ul{list-style:none;margin:0;padding:0;width:100%}.fil li{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:baseline;padding:6px 0;overflow-wrap:anywhere}.fil li>.sm:last-child{margin-left:auto}.fil li svg,.fo svg{flex:none;margin-right:6px;vertical-align:-1px}.fil>.bad:empty{display:none}
+.fo{display:flex;align-items:baseline;margin-top:4px;font-weight:500;overflow-wrap:anywhere}
+.err.mut{color:var(--mut)}

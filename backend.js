@@ -78,8 +78,19 @@ window.EMT = (() => {
     setInterval(() => { if (!document.hidden) quiet(); }, 30000);
     addEventListener('focus', quiet); addEventListener('online', quiet);
   }
+  /* prisegti failai: privati saugykla, atidaroma laikina nuoroda, galiojančia 60 sekundžių */
+  const BUCKET = 'pasiulymai', store = () => sb.storage.from(BUCKET);
+  /* saugyklos vieta sudaroma be lietuviškų raidžių ir tarpų, tikrasis vardas lieka prekės įraše */
+  const safe = n => n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9._-]+/g, '_').slice(-80);
+  const fileErr = e => fail(/not.?found/i.test(e.message) ? 'missing' : /row-level security|unauthorized/i.test(e.message) ? 'denied' : 'unavailable', e.message);
   return {
     db, live,
+    upload: async (file, contentType, name) => {
+      const path = crypto.randomUUID() + '/' + safe(name), { error } = await store().upload(path, new Blob([file], { type: contentType }), { contentType, upsert: false });
+      if (error) throw fileErr(error);
+      return path;
+    },
+    fileUrl: async (path, download) => { const { data, error } = await store().createSignedUrl(path, 60, download ? { download } : undefined); if (error) throw fileErr(error); return data.signedUrl; },
     session: async () => (await sb.auth.getSession()).data.session,
     /* vartotojo vardai yra be lietuviškų raidžių, todėl „meškauskas“ ir „meskauskas“ laikomi tuo pačiu */
     signIn: async (username, password) => { const { error } = await sb.auth.signInWithPassword({ email: username.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '') + '@emt.invalid', password }); if (error) throw authErr(error, 'invalid_credentials'); },
